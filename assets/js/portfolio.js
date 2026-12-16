@@ -183,12 +183,12 @@ function probabilityFlow(){
   }
   function update(seconds){
     // Ease through the middle of the flow, clear of the two end distributions.
-    const t=.48+.15*sin(TAU*seconds/14);
+    const t=.48+.15*sin(TAU*seconds/9.5);
     const changed=section!==t;
     if(changed)setSection(t);
     cursor=markers;
     for(const {samples,lit,phase} of paths){
-      const q=(seconds*(lit ? .104 : .087)+phase)%1;
+      const q=(seconds*(lit ? .152 : .128)+phase)%1;
       const fade=smooth(q*10)*smooth((1-q)*10);
       const j=floor(q*steps),p=blend(samples[j],samples[j+1],q*steps-j);
       if(!lit){
@@ -411,7 +411,7 @@ function landscape(){
       blendAmount=u;
     }
     for(let i=0;i<starts.length;i++){
-      const phase=(t*.165+i*.239+.07)%1;
+      const phase=(t*.235+i*.239+.07)%1;
       const v=phase*steps,j=((row+1)**2+(steps+1)*i+floor(v))*6;
       const m=(marker+i*2)*6;
       for(let k=0;k<3;k++)points[m+k]=points[m+6+k]=mix(points[j+k],points[j+k+6],v%1);
@@ -490,7 +490,7 @@ function orbits(count){
       previous=index;
     }
     for(let i=0;i<count;i++){
-      const lit=i===index,p=orbit(i,i*2.399+.67+t*(.36+i*.008));
+      const lit=i===index,p=orbit(i,i*2.399+.67+t*(.54+i*.012));
       const j=count*stride+i*12;
       const hue=lit?-clamp(.5-p[1]*.55,.01,1):0;
       points.set([...p,lit?.19:.056,lit?28:13,hue,...p,lit?1:.75,lit?10:4.9,hue],j);
@@ -505,7 +505,8 @@ function orbits(count){
 // A figure has a single timeline, in seconds. Static guides stay visible in
 // the first and last poses. A saved particle keeps its identity during an edit.
 const coral=-.075, violet=-.957, rose=-.423;
-function illustration(compose){
+const easeSilk=x=>(x=clamp(x),x<.5?8*x**4:1-pow(-2*x+2,4)/2);
+function illustration(compose,speed=2){
   let dots=[],lines=[],state=260217;
   const motions=[];
   const random=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
@@ -545,7 +546,7 @@ function illustration(compose){
     pose(1);
     const target=[new Float32Array(dots.slice(i)),new Float32Array(lines.slice(j))];
     if(source.some((a,k)=>a.length!==target[k].length))throw Error('Mismatched figure poses');
-    motions.push({start,end,ease,wire:lines.length!==j,draw(u){
+    motions.push({start,end,ease:ease||easeSilk,wire:lines.length!==j,draw(u){
       for(let k=0;k<2;k++){
         const a=source[k],b=target[k],out=k?lines:dots,at=k?j:i;
         for(let v=0;v<a.length;v++)out[at+v]=mix(a[v],b[v],u);
@@ -558,7 +559,7 @@ function illustration(compose){
     pose();
     const source=[new Float32Array(dots.slice(i)),new Float32Array(lines.slice(j))];
     const [x,y,z]=norm(axis);
-    motions.push({start,end,wire:lines.length!==j,draw(u){
+    motions.push({start,end,ease:easeSilk,wire:lines.length!==j,draw(u){
       const c=cos(angle*u),s=sin(angle*u);
       for(let k=0;k<2;k++){
         const a=source[k],out=k?lines:dots,at=k?j:i;
@@ -603,7 +604,7 @@ function illustration(compose){
     return wire;
   }
   update(duration);
-  return {points:dots,lines,update,duration};
+  return {points:dots,lines,update,duration,speed};
 }
 
 
@@ -1379,25 +1380,25 @@ document.addEventListener('keydown',e=>{
 const imageSource=name=>'https://wenxuan52.github.io/images/publications/'+name+'.png';
 const papersById=new Map([
   ['agentic-ttpo',{
-    name:'Agentic TTPO',preset:'arm',draw:repair,
+    name:'Agentic TTPO',preset:'arm',draw:repair,speed:2.05,
     source:'https://arxiv.org/pdf/2612.05579#page=5',credit:'Fig. 3',
     key:[['ink','Prefix'],['pink','Local edit'],['blue','Policy resumes']],
     detail:'The first reach misses the handle. An agent replays the same prefix and changes only the approach. The policy takes over at contact and swings the lid open. This is a schematic of the swivel-lid task.'
   }],
   ['mbdpo',{
-    name:'MBDPO',preset:'knot',draw:denoise,
+    name:'MBDPO',preset:'knot',draw:denoise,speed:2.25,
     source:imageSource('mbdpo'),credit:'Fig. 2',
     key:[['coral','Noise'],['wire','Behavior'],['blue','Guided actions']],
     detail:'Each strand is a candidate action sequence. As noise clears, the strands gather along routes with high predicted returns and good support in the data. In this sketch, the bottom route scores highly but has little support.'
   }],
   ['fisher-decorator',{
-    name:'Fisher Decorator',preset:'surface',draw:decorate,
+    name:'Fisher Decorator',preset:'surface',draw:decorate,speed:2.1,
     source:imageSource('fisher-decorator'),credit:'Fig. 1',
     key:[['coral','Behavior'],['ellipse','Fisher metric'],['blue','Refined']],
     detail:'The ellipses show equal-cost steps under a local Fisher metric. Even with the same reward gradient, the preferred displacement changes with the shape of the action distribution.'
   }],
   ['information-koopman',{
-    name:'Information Koopman',preset:'attractor',draw:spectrum,
+    name:'Information Koopman',preset:'attractor',draw:spectrum,speed:1.55,
     source:imageSource('infokoopman'),credit:'Fig. 1',
     key:[['coral','Collapsed center'],['blue','Spread spectrum']],
     detail:'The 3D Gaussian density starts collapsed near the origin of the complex plane. Adding von Neumann entropy spreads information outward into conjugate spectral modes both inside the disk and along the unit circle.'
@@ -1440,7 +1441,7 @@ const cache=new Map();
 function scene(id){
   if(!cache.has(id)){
     const figure=papersById.get(id);
-    const item=figure?illustration(figure.draw):presets.get(id)[0]();
+    const item=figure?illustration(figure.draw,figure.speed):presets.get(id)[0]();
     item.elapsed=0;
     cache.set(id,item);
   }
@@ -1555,7 +1556,7 @@ function settle(section,hover=false){
   if(!visuals){select(section);return}
   pendingSection=section;
   pendingHover=hover;
-  pendingTimer=setTimeout(()=>select(section),hover?300:196);
+  pendingTimer=setTimeout(()=>select(section),hover?220:120);
 }
 function select(section,immediate=false){
   cancelSelection();
@@ -1683,23 +1684,22 @@ function tick(time){
   if(!visuals)return;
   const item=scene(active);
   const moving=()=>abs(offsetX-aimX)+abs(offsetY-aimY)>.0008;
-  const animating=!paused&&item.duration&&item.elapsed<item.duration;
-  const step=transition||change||drag||moving()||animating?12:31;
+  const step=!paused||transition||change||drag||moving()?12:31;
   if(dirty||time-lastPaint>=step){
     const dt=min(64,max(0,time-previous));previous=time;
     if(!paused){
       spin+=dt*.001;
       if(item.duration&&!transition){
-        item.elapsed=min(item.duration,item.elapsed+dt*.001);
+        item.elapsed=min(item.duration,item.elapsed+dt*.001*(item.speed||1));
         if(item.elapsed===item.duration)updateMotionButton();
       }
     }
     if(change){
-      const t=paused?1:clamp((time-change.start)/680);
+      const t=paused?1:clamp((time-change.start)/520);
       augmentation=mix(change.from,change.to,smooth(t));
       if(t===1)change=null;
     }
-    if(transition)dissolve(clamp((time-transition.start)/(transition.direct?1080:935)));
+    if(transition)dissolve(clamp((time-transition.start)/(transition.direct?780:680)));
     const k=paused?1:1-exp(-dt/(pointer?42:134));
     offsetX=mix(offsetX,aimX,k);offsetY=mix(offsetY,aimY,k);
     if(!moving()){offsetX=aimX;offsetY=aimY}
