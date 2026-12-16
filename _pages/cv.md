@@ -1,10 +1,9 @@
 ---
 layout: archive
 title: "CV"
-permalink: /cv/
+permalink: /cv/web/
+sitemap: false
 author_profile: true
-redirect_from:
-  - /resume
 ---
 
 {% include base_path %}

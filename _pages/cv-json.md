@@ -1,10 +1,9 @@
 ---
 layout: archive
 title: "CV"
+published: false
 permalink: /cv-json/
 author_profile: false
-redirect_from:
-  - /resume-json
 ---
 
 {% include base_path %}
@@ -30,6 +29,6 @@ redirect_from:
 {% include cv-template.html %}
 
 <div class="cv-download-links">
-  <a href="{{ base_path }}/files/cv.pdf" class="btn btn--primary">Download CV as PDF</a>
-  <a href="{{ base_path }}" class="btn btn--inverse">View Markdown CV</a>
+  <a href="{{ base_path }}/files/En_CV.pdf" class="btn btn--primary">Download CV as PDF</a>
+  <a href="{{ base_path }}/cv/web/" class="btn btn--inverse">View Markdown CV</a>
 </div>

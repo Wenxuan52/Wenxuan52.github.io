@@ -154,21 +154,21 @@
     {
       "id": "agentic-ttpo",
       "name": "Agentic TTPO",
-      "summary": "An agent searches for corrections in simulation so a robot can learn from failed attempts and act on its own.",
+      "summary": "An agent edits one short segment of a failed rollout in simulation, then hands control back. The robot learns from successful repairs and later acts on its own.",
       "scene": "arm",
       "paperId": "agentic-ttpo"
     },
     {
       "id": "mbdpo",
       "name": "MBDPO",
-      "summary": "A diffusion policy learns to search for better actions using simulated returns.",
+      "summary": "At each denoising step, a world model scores candidate action sequences. An implicit energy penalty discounts high returns for actions rarely seen in the data.",
       "scene": "knot",
       "paperId": "mbdpo"
     },
     {
       "id": "fisher-decorator",
       "name": "Fisher Decorator",
-      "summary": "Fisher information guides small changes to actions sampled from a flow policy.",
+      "summary": "A local transport map refines actions from a flow policy. The Fisher metric lets each action move farther in directions supported by the data.",
       "scene": "surface",
       "paperId": "fisher-decorator"
     },
@@ -182,7 +182,7 @@
     {
       "id": "information-koopman",
       "name": "Information Koopman",
-      "summary": "How much information should a representation keep to predict a dynamical system?",
+      "summary": "Maximizing mutual information can concentrate a Koopman representation in just a few modes. Spectral entropy keeps more modes active.",
       "scene": "attractor",
       "paperId": "information-koopman"
     }

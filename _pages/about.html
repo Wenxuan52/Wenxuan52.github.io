@@ -21,7 +21,7 @@ redirect_from:
           <a href="#about" aria-current="location">About</a>
           <a href="#projects">Projects</a>
           <a href="#papers">Publications</a>
-          <a class="external" href="https://wenxuan52.github.io/cv/" target="_blank" rel="noopener noreferrer">CV<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
+          <a class="external" href="https://wenxuan52.github.io/files/En_CV.pdf" type="application/pdf" aria-label="CV (PDF)" target="_blank" rel="noopener noreferrer">CV<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
         </nav>
         <div class="tools">
           <button id="visuals" type="button" aria-label="Show visuals" aria-pressed="true" aria-controls="artwork" title="Hide visuals">
@@ -42,6 +42,11 @@ redirect_from:
           <span><i>p<sub>1</sub></i> Target</span>
         </div>
         <div class="frame">
+          <div class="figure-head" hidden>
+            <span class="figure-number"></span>
+            <span class="figure-name"></span>
+            <a class="figure-source" target="_blank" rel="noopener noreferrer"></a>
+          </div>
           <canvas width="480" height="480" tabindex="0" id="sculpture" role="img" aria-label="A Gaussian cloud flows into a curved distribution. The mesh shows a time slice with three local metric ellipses. Drag or use the arrow keys to turn it."></canvas>
           <button type="button" class="icon flow-zoom" id="flow-zoom" aria-controls="artwork" aria-label="Enlarge probability flow" title="Enlarge probability flow">
             <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" aria-hidden="true">
@@ -58,10 +63,13 @@ redirect_from:
             <span>Illustrative paths</span>
           </div>
           <div class="legend" id="orbit" hidden aria-hidden="true"></div>
+          <div class="legend figure-key" hidden></div>
           <button id="motion" class="icon" type="button" aria-label="Pause motion">
+            <svg class="replay" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5v6h6M4 11a8.2 8.2 0 1 1 2.2 7.1"/></svg>
             <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path class="pause" d="M7 4v12m6-12v12" stroke="currentColor" stroke-width="1.7"/><path class="play" d="m6 3 11 7-11 7Z" fill="currentColor"/></svg>
           </button>
         </div>
+        <p class="figure-detail"></p>
       </aside>
       <section id="about" class="intro" data-scene="0" aria-label="About {{ full_name }}">
         <div class="bio">
@@ -86,7 +94,7 @@ redirect_from:
         {% for project in home.projects %}
         {% assign paper = home.papers | where: "id", project.paperId | first %}
         {% assign resources = paper | default: project %}
-        <article id="{{ project.id | escape }}" class="work" data-scene="{{ project.scene | escape }}" aria-labelledby="{{ project.id | escape }}-name">
+        <article id="{{ project.id | escape }}" class="work" data-scene="{{ project.scene | escape }}" data-paper="{{ project.paperId | escape }}" aria-labelledby="{{ project.id | escape }}-name">
           <details>
             <summary>
               <span class="meta">{% if paper %}{{ paper.venue | escape }}{% if paper.category == 'preprint' %} ·{% endif %} {{ paper.year | escape }}{% if paper.presentation != empty %} · {{ paper.presentation | escape }}{% endif %}{% else %}{{ project.meta | escape }}{% endif %}</span>
@@ -118,7 +126,14 @@ redirect_from:
         <h2 id="pub-heading">Publications</h2>
         <ol class="pub-list">
           {% for paper in home.papers %}
-          <li><div class="meta">{{ paper.venue | escape }} {{ paper.year | escape }}{% if paper.presentation != empty %} · {{ paper.presentation | escape }}{% endif %}</div>
+          <li id="papers/{{ paper.id | escape }}" data-paper="{{ paper.id | escape }}">
+            <div class="paper-header">
+              <div class="meta">{{ paper.venue | escape }} {{ paper.year | escape }}{% if paper.presentation != empty %} · {{ paper.presentation | escape }}{% endif %}</div>
+              <a class="show-figure" href="#papers/{{ paper.id | escape }}" aria-label="Show figure for {{ paper.title | escape }}" hidden>
+                <svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M1.5 6V2h4M12.5 2h4v4m0 6v4h-4m-7 0h-4v-4M2 10c3 0 3-4.5 5.1-4.5s2.5 7 4.6 7S14 9 16 9"/></svg>
+                Figure
+              </a>
+            </div>
             <a class="external paper-name" href="{{ paper.url | escape }}" target="_blank" rel="noopener noreferrer">{{ paper.title | escape }}{{ arrow }}</a>
             <p class="authors">{{ paper.authors | escape | replace: full_name, author_mark }}</p>
           </li>

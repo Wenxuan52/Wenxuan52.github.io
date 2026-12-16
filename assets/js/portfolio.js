@@ -500,6 +500,587 @@ function orbits(count){
   return {points,lines:mesh,update};
 }
 
+
+// Paper figures use the same xyz / opacity / size / pigment buffers as ALGD.
+// A figure has a single timeline, in seconds. Static guides stay visible in
+// the first and last poses. A saved particle keeps its identity during an edit.
+const coral=-.075, violet=-.957, rose=-.423;
+function illustration(compose){
+  let dots=[],lines=[],state=260217;
+  const motions=[];
+  const random=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
+  function gaussian(){
+    return sqrt(-2*Math.log(1-.999*random()))*cos(TAU*random());
+  }
+  function dot(p,a=.64,r=1.36,h=0){
+    dots.push(...p,a,r,h);
+  }
+  function line(p,q,a=.38,h=0){
+    lines.push(...p,a,1,h,...q,a,1,h);
+  }
+  function path(at,n=80,a=.38,h=0){
+    let p=at(0);
+    for(let j=1;j<=n;j++){
+      const q=at(j/n);
+      line(p,q,a,h);
+      p=q;
+    }
+  }
+  function arrow(p,q,a=.82,h=0,length=.032){
+    const v=norm(sub(q,p)),u=norm(cross(v,[0,0,1]));
+    line(p,q,a,h);
+    for(const side of [-1,1])line(q,add(add(q,v,-length),u,side*length*.46),a,h);
+  }
+  function mark(p,h=0,size=6,alpha=1){
+    dot(p,.14*alpha,size*2.85,h);
+    dot(p,alpha,size,h);
+  }
+  // Compile the moving portion of a layer, leaving the rest of the geometry
+  // untouched. The two poses must have the same topology, including lines.
+  function morph(start,end,pose){
+    const i=dots.length,j=lines.length,seed=state;
+    pose(0);
+    const source=[new Float32Array(dots.splice(i)),new Float32Array(lines.splice(j))];
+    state=seed;
+    pose(1);
+    const target=[new Float32Array(dots.slice(i)),new Float32Array(lines.slice(j))];
+    if(source.some((a,k)=>a.length!==target[k].length))throw Error('Mismatched figure poses');
+    motions.push({start,end,wire:lines.length!==j,draw(u){
+      for(let k=0;k<2;k++){
+        const a=source[k],b=target[k],out=k?lines:dots,at=k?j:i;
+        for(let v=0;v<a.length;v++)out[at+v]=mix(a[v],b[v],u);
+      }
+    }});
+  }
+  // An actual axis-angle rotation keeps a hinged object rigid in three dimensions.
+  function hinge(start,end,origin,axis,angle,pose){
+    const i=dots.length,j=lines.length;
+    pose();
+    const source=[new Float32Array(dots.slice(i)),new Float32Array(lines.slice(j))];
+    const [x,y,z]=norm(axis);
+    motions.push({start,end,wire:lines.length!==j,draw(u){
+      const c=cos(angle*u),s=sin(angle*u);
+      for(let k=0;k<2;k++){
+        const a=source[k],out=k?lines:dots,at=k?j:i;
+        for(let v=0;v<a.length;v+=STRIDE){
+          const p=a[v]-origin[0],q=a[v+1]-origin[1],r=a[v+2]-origin[2];
+          const d=(1-c)*(x*p+y*q+z*r);
+          out[at+v]=origin[0]+p*c+(y*r-z*q)*s+x*d;
+          out[at+v+1]=origin[1]+q*c+(z*p-x*r)*s+y*d;
+          out[at+v+2]=origin[2]+r*c+(x*q-y*p)*s+z*d;
+        }
+      }
+    }});
+  }
+  // One marker per process, with optional quiet pauses at the endpoints.
+  function follow(start,end,at,h=0,size=7,stay=true){
+    const offset=dots.length;
+    mark(at(0),h,size);
+    motions.push({start,end,draw(u){
+      const p=at(u),a=smooth(u*25)*(stay?1:smooth((1-u)*14));
+      for(let j=0;j<3;j++)dots[offset+j]=dots[offset+j+STRIDE]=p[j];
+      dots[offset+3]=a*.16;
+      dots[offset+9]=a;
+    }});
+  }
+  compose({dot,line,path,mark,arrow,morph,hinge,follow,random,gaussian});
+  if(dots.length>N*STRIDE)throw Error('Paper exceeds particle budget');
+  const padded=new Float32Array(N*STRIDE);
+  padded.set(dots);
+  dots=padded;
+  lines=new Float32Array(lines);
+  const duration=max(...motions.map(m=>m.end));
+  function update(t){
+    let wire=false;
+    for(const m of motions){
+      const u=smooth((t-m.start)/(m.end-m.start));
+      if(m.last===u)continue;
+      m.draw(u);
+      m.last=u;
+      if(m.wire)wire=true;
+    }
+    return wire;
+  }
+  update(duration);
+  return {points:dots,lines,update,duration};
+}
+
+
+
+// Agentic TTPO, Figs. 1–3. The real task in Fig. 3 is to uncover an opening
+// with a swivel lid. Curves illustrate the policy prefix, a miss, an edited
+// contact and the continuation by the policy. They are not logged positions.
+function repair({dot,line,path,arrow,mark,morph,hinge,follow}){
+  const view=p=>turn(p,0,.88,.26);
+  const radius=.376, angle=-2.94, hub=[0,.036,0], knob=[-.562,.168,0];
+  const polar=(x,y,r,u)=>view([x+r*cos(TAU*u),y,r*sin(TAU*u)]);
+  function ring(x,y,r,a,h=0,n=100){
+    path(u=>polar(x,y,r,u),n,a,h);
+  }
+  function wall(x,bottom,top,r,stacks,n,h,a){
+    for(let i=0;i<=stacks;i++){
+      const y=mix(bottom,top,i/stacks);
+      for(let k=0;k<n;k++)dot(polar(x,y,r,(k+(i%2)*.5)/n),a,1.23,h);
+      if(i%6===0)ring(x,y,r,a*.82,h);
+    }
+    for(let k=0;k<n;k+=6)line(polar(x,bottom,r,k/n),polar(x,top,r,k/n),a*.86,h);
+    for(const y of [bottom,top])ring(x,y,r,.79,h);
+  }
+  // Hollow body, rim and seat.
+  wall(-radius,-.39,-.026,radius,25,160,0,.34);
+  wall(-radius,-.384,-.026,.305,13,116,violet,.21);
+  for(let i=0;i<9;i++)ring(-radius,-.024,.305+i*.009,i%4===0?.65:.26,0);
+  for(let j=0;j<96;j++){
+    line(polar(-radius,-.024,.305,j/96),polar(-radius,-.024,radius,j/96),.37);
+  }
+  for(let r=.04;r<.30;r+=.024)ring(-radius,-.385,r,.23,violet);
+  wall(-radius,-.439,-.39,.35,3,124,0,.43);
+  wall(0,-.071,.131,.036,9,34,0,.64);
+  mark(view([0,.139,0]),0,4.8);
+  // The agent can only change the short reach between fork and contact.
+  const fork=[-.363,.517,-.40];
+  const prefix=t=>view(spline([[.314,.58,-.429],[.057,.634,-.472],[-.17,.616,-.426],fork],3*t));
+  const miss=t=>view(spline([fork,[-.547,.45,-.373],[-.711,.325,-.292],[-.798,.282,-.138]],3*t));
+  const edit=t=>view(spline([fork,[-.498,.476,-.285],[-.568,.335,-.162],knob],3*t));
+  const resume=t=>view(turn(knob,angle*t));
+  function trail(at,h,count,dashed=false){
+    for(let j=0;j<count;j++){
+      const t=j/count;
+      if(!dashed||j%4<2)line(at(t),at((j+1)/count),.91,h);
+      dot(at(t),.88,j%5===0?4.3:2.17,h);
+    }
+  }
+  trail(prefix,0,36);
+  arrow(prefix(.43),prefix(.57),.95,0,.045);
+  // Nearby alternatives peel away from the same replayed prefix.
+  for(const v of [-.12,-.071,.053,.094,.136]){
+    path(t=>add(edit(t),[v*t*(1.2+sin(PI*t)),v*sin(PI*t),.45*t*v]),43,.24);
+  }
+  trail(miss,coral,23,true);
+  const failed=miss(1);
+  for(const k of [-1,1])for(let i=0;i<15;i++){
+    const d=.057*(i/14-.5);
+    dot(add(failed,[d,d*k,0]),.86,1.9,coral);
+  }
+  mark(prefix(1),0,5);
+  // Only the accepted correction joins the policy path.
+  morph(2.45,4.6,u=>{
+    const at=t=>edit(t*u);
+    for(let j=0;j<28;j++){
+      dot(at(j/28),.95*u,j%4===0?4.6:2.65,rose);
+      line(at(j/28),at((j+1)/28),u,rose);
+    }
+  });
+  path(resume,110,.56,violet);
+  for(const r of [-.08,-.046,-.026,.026,.046,.08]){
+    path(t=>view(turn([knob[0]+r*sin(t*PI),knob[1],0],angle*t)),96,.21,violet);
+  }
+  for(const t of [.36,.63])arrow(resume(t-.024),resume(t),.93,violet,.05);
+  for(let j=0;j<=84;j++)dot(resume(j/84),.8,j%7===0?4.6:2.1,violet);
+  // A physical pin constrains both the point-cloud lid and its handle.
+  hinge(4.6,10.6,view(hub),view([0,1,0]),angle,()=>{
+    wall(-radius,.018,.079,radius,6,145,violet,.5);
+    for(let j=1;j<=38;j++){
+      const r=j*radius/39,n=Math.ceil(198*r/radius);
+      for(let k=0;k<n;k++)dot(polar(-radius,.08,r,k/n),.39,1.49,-(.30+.67*j/38));
+      if(j%5===0||j===37)ring(-radius,.08,r,j===37?.9:.43,violet);
+    }
+    for(let k=0;k<44;k++)line(polar(-radius,.08,.064,k/44),polar(-radius,.08,.36,k/44),.26,violet);
+    wall(knob[0],.08,.166,.036,7,25,0,.7);
+    ring(knob[0],.168,.047,.94,0);
+    mark(view(knob),0,5.9);
+  });
+  follow(.1,1.46,prefix,0,6.5,false);
+  follow(1.46,2.45,miss,coral,7,false);
+  follow(2.45,4.6,edit,rose,7,false);
+  follow(4.6,10.6,resume,violet,8);
+}
+
+
+// MBDPO, Fig. 2. A schematic action-sequence ensemble in three modes.
+// The world-model return tilts the behavior mass beta by exp(G / temperature).
+// A large predicted return outside the replay data gets very little support.
+function denoise({dot,line,path,mark,arrow,follow,morph,random,gaussian}){
+  const modes=[
+    {beta:.35,score:2.35,hue:violet,knots:[[-.789,-.259,.12],[-.62,.057,.32],[-.358,.345,.3],[.008,.218,-.21],[.346,.225,-.37],[.514,.523,-.26],[.553,.618,.292]]},
+    {beta:.64,score:.97,hue:-.71,knots:[[-.789,-.259,.12],[-.654,-.15,.055],[-.346,.014,-.188],[.021,-.228,-.28],[.32,-.284,.19],[.586,-.12,.41],[.714,-.002,.182]]},
+    {beta:.01,score:2.6,hue:coral,knots:[[-.789,-.259,.12],[-.57,-.37,-.037],[-.32,-.46,-.1],[-.06,-.59,-.16],[.16,-.676,-.16],[.357,-.617,-.09],[.477,-.437,.24]]}
+  ];
+  const weights=modes.map(m=>m.beta*exp(m.score));
+  const sum=weights.reduce((a,b)=>a+b);
+  const pick=q=>q<weights[0]/sum?0:q<(weights[0]+weights[1])/sum?1:2;
+  const steps=88;
+  for(const [index,m] of modes.entries()){
+    const center=t=>spline(m.knots,t*6);
+    const frames=Array.from({length:steps+1},(_,j)=>{
+      const t=j/steps,p=center(t),a=norm(sub(center(t+.002),center(t-.002)));
+      const b=norm(cross(a,[0,0,1])),c=cross(a,b);
+      const width=(.025+.076*sin(PI*t)**2+.115*t**4)*[1,.925,.61][index];
+      return (r,s)=>add(add(p,b,r*cos(s)*width),c,r*sin(s)*width);
+    });
+    m.frames=frames;
+    for(let i=0;i<=steps;i+=8){
+      path(q=>frames[i](1.46,q*TAU),60,i===steps?.46:.153);
+    }
+    for(let j=0;j<8;j++)path(q=>frames[Math.round(q*steps)](1.46,TAU*j/8),steps,.172);
+    path(center,steps,index===2?.23:.82);
+    if(index<2){
+      arrow(center(.816),center(.856),1,0,.034);
+      follow(4.8,10.9,center,0,index?5.5:7);
+    }
+  }
+  const runs=148;
+  for(let k=0;k<runs;k++){
+    const index=pick((k+.5)/runs),{hue,frames}=modes[index];
+    const r=sqrt(random()),a=TAU*random(),drift=gaussian()*.4;
+    const start=Array.from({length:23},(_,j)=>{
+      const t=j/22;
+      return [1.51*t-.79+.075*gaussian(),-.23+.173*t+.47*gaussian(),.26*gaussian()];
+    });
+    const noisy=[],clean=[];
+    for(let j=0;j<=steps;j++){
+      const t=j/steps,p=spline(start,t*22);
+      noisy.push([clamp(p[0],-.91,.91),.79*Math.tanh(p[1]),.5*Math.tanh(p[2])]);
+      clean.push(frames[j](r*(1.27+.3*cos(TAU*t+a)),a+t*(4.3+drift)));
+    }
+    // The same set of points makes the progression from disordered actions
+    // to a small family of coherent sequences. Retain a fine noisy reference.
+    if(k%5===0)for(let j=0;j<=steps;j+=2)dot(noisy[j],.16,1.12,coral);
+    morph(.3+random()*2.79,7.16+random()*2.82,u=>{
+      const seq=u?clean:noisy;
+      const alpha=u?(index===2?.39:.65):.41;
+      for(let j=0;j<=steps;j++){
+        const p=seq[j];
+        dot(p,alpha,1.42,u?hue:coral);
+        if(j&&k%3===0)line(seq[j-1],p,u?.34:.042,u?hue:coral);
+      }
+    });
+  }
+  mark(modes[0].knots[0],0,6);
+}
+
+
+// Fisher Decorator, Fig. 1. In this local Gaussian example a chart Jacobian
+// J gives covariance J Jᵀ and a Fisher metric F = (J Jᵀ)⁻¹ on the mean.
+// Normalize F⁻¹g in that metric. The same uphill direction g then produces
+// different residuals at different points of the bent action distribution.
+function decorate({dot,line,arrow,path,mark,morph,random}){
+  const sx=.297,sy=.144;
+  const chart=(u,v)=>[sx*u,sy*v+.033*u*u-.106,-.035*u*u+.027*u*v+.062*v];
+  const display=p=>turn(add(p,[-.094,-.116,0]),0,.29,.76);
+  const sample=(u,v)=>display(chart(u,v));
+  function geometry(u,v){
+    const p=chart(u,v),shear=.066*u;
+    const tangent=(a,b)=>[sx*a,shear*a+sy*b,-.07*u*a+.027*(a*v+b*u)+.062*b];
+    const a=.883*sx+shear,b=sy,length=hypot(a,b);
+    const step=tangent(.81*a/length,.81*b/length);
+    return {at:t=>display(add(p,step,t)),ellipse:t=>display(add(p,tangent(.566*cos(TAU*t),.566*sin(TAU*t))))};
+  }
+  // Thin isodensity curves and a sparse behavior score field.
+  for(let i=0;i<11;i++){
+    const r=.43+i*.214;
+    path(t=>sample(r*cos(TAU*t),r*sin(TAU*t)),137,i%3===1?.76:.45,coral);
+    if(i%2===0)path(t=>geometry(r*cos(TAU*t),r*sin(TAU*t)).at(1),148,.36,violet);
+  }
+  for(let i=-8;i<=8;i++)for(let j=-5;j<=5;j++){
+    const u=.356*i,v=.624*j;
+    if(hypot(u,v)<2.15||hypot(u,v)>3.18)continue;
+    const dy=-v/sy,dx=(-u-dy*.066*u)/sx;
+    const p=chart(u,v);
+    arrow(display(p),display(add(p,norm([dx,dy,0]),.047)),.48,0,.014);
+  }
+  const cloud=[];
+  for(let j=0;j<5000;j++){
+    const a=random()*TAU,r=sqrt(-2*Math.log(1-.968*random()));
+    const u=r*cos(a)-.19,v=r*sin(a);
+    const {at}=geometry(u,v);
+    cloud.push([at(0),at(1)]);
+    if(j%2===0)dot(at(0),.31,1.28,coral);
+  }
+  for(let i=0;i<11;i++)morph(1.05+i*.134,7.7+i*.16,t=>{
+    for(let j=i;j<cloud.length;j+=11)dot(cloud[j][t],t?.56:.42,1.46,t?violet:coral);
+  });
+  for(const [u,v] of [[-1.625,.28],[-.495,-1.07],[.16,1.23],[.927,-.32],[1.80,.29]]){
+    const {at,ellipse}=geometry(u,v);
+    path(ellipse,90,.92);
+    for(let i=0;i<104;i++)dot(ellipse(i/104),.55,1.06);
+    arrow(at(0),at(1),.97,0,.039);
+    for(let j=0;j<33;j++)dot(at(j/32),.73,1.68);
+    mark(at(0),coral,5.9);
+    morph(1.63,8.53,t=>mark(at(t),violet,6.8));
+  }
+}
+
+
+// Information Shapes Koopman Representation, Fig. 1b,c. Water-filling
+// example with conjugate mode pairs on a unit-circle diagram. Allocate a
+// fixed budget to log(1+s_i p_i) with or without spectral entropy H(p).
+function spectrum({path,arrow,mark,dot,line,morph,random}){
+  const strengths=[1.34,10,.87,1.76,.81,4.65,1.29,1.91];
+  const gain=strengths.concat(strengths.slice().reverse()),n=gain.length;
+  function allocate(entropy){
+    let low=0,high=20,p;
+    for(let j=0;j<36;j++){
+      const level=(low+high)/2;
+      p=gain.map(s=>{
+        if(!entropy)return max(0,1/level-1/s);
+        let lo=0,hi=1;
+        for(let i=0;i<27;i++){
+          const a=(lo+hi)/2;
+          if(s/(1+s*a)-entropy*(Math.log(a)+1)>level)lo=a;
+          else hi=a;
+        }
+        return (hi+lo)/2;
+      });
+      if(p.reduce((a,b)=>a+b)>1)low=level;else high=level;
+    }
+    return p;
+  }
+  const weights=[allocate(0),allocate(1.45)];
+  const rim=(q,r=1,h=0)=>turn([.705*r*cos(q*TAU),-.306+h,-.705*r*sin(q*TAU)],-.26,.659,-.117);
+  const height=(mass,local)=>.995*sqrt(mass/.32)*(.08+.92*cos(local*PI)**2);
+  for(let j=0;j<8;j++){
+    const r=.34+j*.11;
+    path(q=>rim(q,r),140,j===6?.75:.155);
+  }
+  for(const q of [0,.25])arrow(rim(q,-1.21),rim(q,1.21),.49,0,.042);
+  for(let i=0;i<n;i++){
+    const q=(i+.5)/n;
+    line(rim(q,.1),rim(q,1.14),.21);
+    mark(rim(q),0,4);
+    for(let j=0;j<8;j++)dot(rim(q,.2+.58*random()),.35,1.54,coral);
+    const wave=(stage,f,r=1)=>rim(q+f/n,r,height(weights[stage][i],f));
+    // Keep the concentrated profile as a quiet reference after redistribution.
+    if(weights[0][i]>0){
+      path(t=>wave(0,t-.5),52,.56,coral);
+      for(let j=0;j<=50;j+=2)dot(wave(0,j/50-.5),.75,1.86,coral);
+    }
+    morph(.94,9.54,stage=>{
+      const a=weights[stage][i]>0?.64:0,h=stage?violet:coral;
+      for(let j=0;j<13;j++){
+        const f=j/12;
+        path(t=>wave(stage,t-.5,.864+.272*f),33,a*(j%6?.45:1),h);
+        line(wave(stage,f-.5,.864),wave(stage,f-.5,1.136),a*.82,h);
+        if(j%2===0)line(rim(q+(f-.5)/n),wave(stage,f-.5),a*.62,h);
+      }
+      mark(wave(stage,0),h,4.6,a*1.4);
+    });
+  }
+  // Match quantiles, so the same number of particles redistributes over
+  // the spectrum as entropy is added. The height is compressed for clarity.
+  function modeAt(stage,f){
+    let i=0;
+    while(i<n-1&&f>weights[stage][i])f-=weights[stage][i++];
+    return i;
+  }
+  for(let k=0;k<16;k++)morph(.71+k*.067,9.03+k*.052,stage=>{
+    for(let j=k;j<12544;j+=16){
+      const i=modeAt(stage,(j+.5)/12544),f=(random()+random()-1)*.5;
+      const y=height(weights[stage][i],f),r=.875+.25*random();
+      const p=rim((i+.5+f)/n,r,y*(.025+.975*random()));
+      dot(p,.32+.24*r,1.39,stage?-.93+.26*y:coral-.2*y);
+    }
+  });
+}
+
+
+// Robust diffusion posterior sampling, Fig. 1a. Scalar inverse problem with
+// a Gaussian prior, two clean observations and one increasingly large outlier.
+// Each cross-section is normalized before plotting its posterior density.
+function posterior({path,line,dot,morph,follow}){
+  const steps=44,n=122;
+  const project=(f,s,h)=>turn([(f-.5)*1.37,-.335+h,.578*(2*s-1)],.186,.81,.065);
+  for(const robust of [false,true]){
+    const color=robust?violet:coral,peaks=[];
+    for(let i=0;i<=steps;i++){
+      const s=i/steps;
+      const logp=Array.from({length:n+1},(_,j)=>{
+        const x=-2.2+8.2*j/n;
+        const penalty=r=>.5*r*r/(robust?hypot(1,r/1.16):1);
+        return -.5*(x/2.25)**2-2*penalty(x)-penalty(x-12*s);
+      });
+      const peak=max(...logp);
+      const h=logp.map(v=>exp(v-peak)),norm=h.reduce((a,b)=>a+b)*8.2/n;
+      const point=(j,a)=>project(j/n,s,h[j]*a*1.22/norm);
+      const k=logp.indexOf(peak);
+      const delta=.5*(logp[k-1]-logp[k+1])/(logp[k-1]+logp[k+1]-2*peak);
+      peaks.push(project((k+delta)/n,s,1.22/norm));
+      if(i%4===0){
+        path(t=>point(Math.round(t*n),1),n,.28,color);
+        if(!robust)line(point(0,0),point(n,0),.14);
+      }
+      // Two initially coincident ridges separate as contamination grows.
+      morph(-1+s*8.32,1.38+s*8.32,u=>{
+        for(let j=0;j<=n;j++){
+          const p=point(j,1);
+          const alpha=(.043+.84*sqrt(h[j]))*(.12+.88*u);
+          dot(p,alpha,i%4?1.69:2.04,color);
+          if(j)line(point(j-1,1),p,i%4?alpha*.54:alpha,color);
+        }
+        dot(peaks[i],.94*u,2.57,0);
+      });
+    }
+    const at=t=>spline(peaks,t*steps);
+    path(at,steps*2,.6,0);
+    follow(.22,8.98,at,color,7.5);
+  }
+}
+
+
+
+// Color-bar readouts of the author's heatmaps in images/publications.
+// Each byte is a relative height, not a recovered simulation value. PgMSNN
+// uses (x,t) with time upward. PINN uses (t,x) with position upward.
+function wave({dot,line,path,morph,mark},shock){
+  const raw=shock?'bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1sbW9vbGqW4/v8+/xtbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbWxtj8v3/fv7/G1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbGxtbW1tbW1veJHJ8P38+/z8bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tc4CavOn7/fv8/PttbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1vbW1sbHODm77c9/38+/z7+21tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1vbW1qaGlzhZ+72e78/Pv8/Pv7bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1rZ2RkbYObuNHo9/z7+/z8+/ttbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1sZ2FeX2p9mLLM4PL6/Pv8/Pv7/G1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1sZ2FbV1hjeJKuxdzr+Pz7+/z8+/v8bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbGxsbW1samNcVFBSW2+LpcDU5/L6/Pv8/Pz7+/xtbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbGxsbW1tbGhhVk5ISlRngJ+3z9/v9/v8+/z8+/v7/G1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbWxsbW1tbWxnXVNIQUNMYHeUsMXa6fT6/Pz7/Pz7+/z8bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1sbW1vb29sZlxQRDw8R1ZviqbA1OXv+Pv8+/z8+/v7/PxtbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1vb3FwbWdbT0E5Nz9PZIKcts3e7PX6/Pz7/Pz7+/v8/G1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1vcHN1dG9nXExBNzI4RVx1lK3F2Ofy+Pz8/Pv8/Pv7/Pz8bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tcHR3eHhzbF1PQTcwMT9RbIaju9Lh7vX6/Pz7+/v7+/v8/PxtbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tb3N3en19d21hUUI2LSszSF19mLTJ2+ny+fz8/Pv7+/z8/Pv8/G1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW91en+AgH1xY1RDNysoLjpUb4+pwtXl7/f7/Pz8+/v7/Pz8+/v8bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1xd36DhoaAeGpZSTgsJicyRWaAobjP3uv0+fz8/Pv7+/z8/Pv7+/xtbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbWxsbGxuc3mAh4qKhn1vX0w8LSQiKjxUdZKvxdjn8Pf6/Pz8+/v7/Pz8+/v7/G1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbWxsbGtsbXR6g4qOj4uDdWZTQDEjICUySmWJo77S4ez0+fv8/Pv7+/v8/Pz7+/v7bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1samlpam1zfYaNkZKQiH1sWkYyJh0eKj1adpmzy9rn8Pf7/Pz8+/v7/Pz8+/v7+/ttbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1sbGlnZ2hsc3yGjpSVlI6CdF9OOScdGyI2S2yIqsDV4u71+fv8/Pz7+/v8/Pz7+/v7+21tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbGlnZGRma3B9hpCVmJiTiXpoU0AsHhkdKkJcfZm4zN7p8vf6/Pz8+/v7/Pz8/Pv7+/v7bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbWtoZGJhYmhveoaPmJycmI+Cb1xGMyIZGCM2UG2OqMTV5e71+fv8/Pz7+/v8/Pz8+/v7+/ttbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbWxqZmNfXV9jbXiDj5ien5yViHlkTzgnGhUbK0Fgfp62z97q8vj6+/z8+/v7+/z8/Pv7+/v7+21tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1vb21saWZfXVtcYGl1go6Zn6GfmpB/bVZBKx0VFSA3UnOQrcLY5e/1+fv8/Pz7+/v8/Pz8+/v7+/z7bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW5vb29vbGlkX1pYWVxncH+Nl6Cjo5+WinRgSTIgFhIbK0ZjhaC6zuDr8vj6+/z8+/v7+/z8/Pz7+/v7/PttbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1vb3Bwb21pZF1YVFRaYW96iZefpaWjnI+AaFM7JxkRFCI3VnSVrsXX5+/1+fv8/Pz7+/v8/Pz8+/v7+/v8/G1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1vb3BxcXBtamNcVlJSVl5qeIeVoKWopqGXh3VbRC0dEBAZLkdoh6W80d/s9Pj6/Pz8/Pv7+/z8/Pz7+/v7/Pz8bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1vb3BzdHRzb2tkXFRQTlJaZnOCkJ6mqqqlnY99aEw3IRQNESE7V3qXs8fZ5/D1+fv8/Pz7+/v8/Pz8+/v7+/v8/PxtbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tb29zdHZ2dXFsZF1UT0tMVmBvfY2apautqqOXh29bPysYDw8YLUtpi6a/0uDr9Pj6+/z8/Pv7+/z8/Pv7+/v8/Pz8/G1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW9wdHZ4eXh0bmddVExKSlBcanqImKOrrq2on4x6Y0wxHhAMEiA7XXydtcva5+/2+fv8/Pz8+/v8/Pz7+/v7/Pz8/Pz8bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1sbW1vcHV4enp6eHBqX1RNSEdLVGZ0hpShqq+vraOXg29VPyQVCw0ZLkxvjavA1OHs9Pj6/Pz8/Pz7/Pz8+/v7+/v8/Pz8/PxtbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1sbGxtb3F1eX1+fXp1bGJXTUhESFFdb3+Qnqqvsq+qno54YUgxGQ0JECI6XH+ct8vb5/D1+fv8/Pz8/Pz8/Pz7+/v7/Pz8/Pz8/G1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1sbGxsbG9xdnp/gIB+eG9kWk5HQ0RLWWh8i5ymr7OyraWVgmtTOSQQCAwZMUxvkavE1ePs9Pj7/Pz8/Pz8/Pz8+/v7+/v8/Pz8/Pz8bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbGxqamxtcHZ8gIODgH1zaFtRSEFBR1Jic4eXpa6ztLKqn4t3XEQrGQsHESJAXYChuM/d6fD3+fv8/Pz8/Pz8/Pz7+/v7+/z8/Pz8/PxtbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbGxqaWlqbXB3fICGhoV/d2xfUklBQENMW21+k6Gts7e1r6OWgGpONyAQBgsZMVFvkq7E1uPu9Pj6/Pz8/Pz8/Pz8/Pv7+/v7/Pz8/Pz8/G1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbWxqaGdnaGxvdn2Ch4iHg3pvYVRJQT0/R1ZneoyfqrO3t7OqnIpzWkApFAgGECZBY4KivM/f6fH3+fv8/Pz8/Pz8/Pz7+/v7+/v8/Pz8/Pz8bW1tbW1tbW1tbW1tbW1tbW1tbW1tbWxsaWdkZGZpb3Z9g4iLioZ/c2dYTEE8O0JOYHGGl6iyt7m3sKOSf2VMMR0NBgsZMlB0kq/H1+bu9Pj6+/z8/Pz8/Pz8/Pv7+/v7+/v8/Pv7/PxtbW1tbW1tbW1tbW1tbW1tbW1tbW1samhkY2NkaG10fYKJjIyKgnhqXE5DOzo9SVhsfpKhsLe6urSrnIhzVz8kEgYGECRCYYahvNDf6vH3+fv8/Pz8/Pz8/Pz8/Pz8+/v7+/v7+/v7/G1tbW1tbW1tbW1tbW1tbW1tbW1tbGpnZGBfYGRsc32DiY2OjIZ6b19SRTw3OkJTY3iLn6u3uru5sKOTfGRILxkKBAgbMlR0lq/H2Obv9Pj6+/z8/Pz8/Pz8/Pz8/Pz8+/v7+/v7+/v7bW1tbW1tbW1tbW1tbW1tbW1tbWxqZ2NfXV1iaHB6g4qOkI+KgHFkVEk9Nzc8Sl1vhpeos7q8u7eqnIdvVjghDwUFDydCZYalvNDg6vL1+fv7/Pz8/Pz8/Pv8/Pz8/Pz7+/v7+/v7+/ttbW1tbW1tbW1tbW1tbW1tbW1samdjXVtbXmZteICJj5GQjIN4aFpKQDc2OUNUanyQoa+3vL66sqOSfGBHKhYHAggXNlN3lbLF2Obu9Pj6+/z8/Pz8/Pz8+/z8/Pz8/Pz7+/v7+/v7+2lrbGxtbW1tbW1tbW1ub3Bwb2xnYF1ZWFpfaG98hoyQkY+Jf3NhVEY7Nzc/Sltwhpelsri8u7euoY92WT8kEAICDyJDY4aivM7e6O/1+Pn6+vr5+fn5+fn5+vr6+vr6+vr6+vr7+/z8ZGhqbGxsbGxsbGxtbW9xc3Nva2RfW1hYXGJsd4CJj5KSjod6b15SRDo3OEFQY3iKnKawtri3sqmZh21PNhoLAgYXLlFvkavC0t/p7/P19/f39/j4+Pj4+Pj5+fj4+Pj4+Pf4+Pj5+vphZGZnaGhoaGlpamxtcHNzcG1oYl1aWFpfaHN+h42SlJKMhXhsXFBCOjc6RVRofo2dpq+0t7WvppR/YkMrFAYDDCA5XXqZsMXT3+fs7/L09PX19fX19fX19fX19PT09PT09fX19/n7/F9jZmdoaGhoaGlrbW9zdHNvbGZgW1hYW2RteoKKjpKSj4iAdGhWSTw3OkFQX3OGlKGpsLW3tq+jjXVXOCAMBAcVLEdqhqO3ydXf5+ru7/Dx8vLz8vLy8vDw8PDw8PDw8fLy9PX4+/z6X2JkZmdnZ2dnaWxvc3V1c21oYVtXV1pha3N9g4qNkJCNhn5vY1JGOzk9RlVkeImXo6uyt7m3rZ+Jb1EzHQsGDh05VHWTrb7O19/n6u7v8PHy8vLy8vHw8PDw8PDw8vLy8vT3+v3//vQ=':'AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQMDAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEDAwMDAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEDAwMDAwMGAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAwMDAwMGBgYIAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAwMDAwMGBgYGCAgKAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAwMDAwMDBgYGCAgKCwsMAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQMDAwMDBgYGCAgICgsLDQ4QAQEBAQEBAQEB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';
+  const data=Uint8Array.from(atob(raw),c=>c.charCodeAt(0));
+  const nx=shock?104:81,nt=shock?49:57;
+  const field=(i,j)=>data[i*nx+j]/255;
+  const at=(i,j,h)=>{
+    const u=j/(nx-1)-.5,v=i/(nt-1)-.5;
+    return shock?turn([1.21*u,.732*(h-.464),-1.12*v],.586,.807,-.116)
+      :turn([1.275*v,.789*h-.241,-1.03*u],.555,.804,-.036);
+  };
+  for(let i=0;i<nt;i++){
+    const t=i/(nt-1);
+    const slice=shock?(i===0||i===nt-1):[21,28,35].includes(i);
+    const outline=shock?(i===0?0:violet):[coral,rose,violet][(i-21)/7];
+    function trace(j){
+      return at(i,j,field(i,j));
+    }
+
+    if(shock){
+      // A fixed step evolves into a widening train of dispersive oscillations.
+      if(i%4===0)path(u=>trace(Math.round(u*(nx-1))),nx-1,.17,0);
+    }else{
+      // A color-coded plane and the three profiles at t = −0.5, 0 and 0.5.
+      for(let j=0;j<nx;j++){
+        const v=field(i,j);
+        dot(at(i,j,0),.108+.55*v,1.83,-.065-.86*v);
+      }
+      if(i%7===0)line(at(i,0,0),at(i,nx-1,0),.17);
+      for(const j of [0,nx-1]){
+        const p=at(i,j,0);
+        for(const sign of [-1,1])line(add(p,[-.008,sign*.008,0]),add(p,[.008,-sign*.008,0]),.67);
+      }
+    }
+    const start=shock?-1+t*9.13:.46+t*6;
+    morph(start,start+(shock?1.47:3.09),u=>{
+      for(let j=0;j<nx;j++){
+        const h=field(i,j),gain=shock?1:u,visible=shock?(.074+.926*u):(.08+.92*u);
+        const p=at(i,j,h*gain),color=-(.966-.894*h);
+        const ink=slice?outline:color;
+        dot(p,visible*(slice?.96:shock?.74:.48),slice?2.41:1.54,ink);
+        if(j){
+          const q=at(i,j-1,field(i,j-1)*gain);
+          line(p,q,visible*(slice?.94:shock?.48:.27),ink);
+          dot(blend(p,q,.5),visible*(slice?.87:.44),slice?1.98:1.23,ink);
+        }
+        if(i&&j%4===0){
+          const q=at(i-1,j,field(i-1,j)*gain);
+          line(p,q,visible*(shock?.35:.2),color);
+        }
+      }
+    });
+    if(!shock&&slice){
+      const j=Array.from(data.subarray(i*nx,(i+1)*nx)).indexOf(max(...data.subarray(i*nx,(i+1)*nx)));
+      morph(start,start+3.09,u=>mark(at(i,j,field(i,j)*u),outline,6,.95*u));
+    }
+  }
+}
+function dispersive(tools){wave(tools,true)}
+function soliton(tools){wave(tools,false)}
+
+
+// MSTCN-VAE. Follow a subtle gesture through temporal filters, a compact
+// code, then reconstruction. The selected joints are schematic. Different
+// sample spacings on each stream depict temporal convolution at several scales.
+function gesture({dot,line,mark,path,morph,random}){
+  const wrist=[0,-.553,0];
+  function pose(t){
+    const base=[[-.072,-.36,.053],[-.174,-.072,-.023],[-.048,-.035,-.037],[.076,-.057,-.032],[.185,-.12,-.005]];
+    const lengths=[[.145,.131,.109],[.216,.128,.098],[.239,.159,.105],[.225,.143,.095],[.173,.097,.082]];
+    const spread=[-.813,-.168,.008,.14,.328];
+    return base.map((root,finger)=>{
+      let p=root;
+      const points=[wrist,p];
+      lengths[finger].forEach((len,j)=>{
+        const s=spread[finger]+(finger===0?.146*j:0);
+        const curl=finger===0?.43+.235*t:finger===1?.14+.4*j*t+.48*t:.12+.065*j+.019*finger;
+        p=add(p,[sin(s)*cos(curl),cos(s)*cos(curl),sin(curl)],len);
+        points.push(p);
+      });
+      return points;
+    });
+  }
+  const frame=(side,p)=>{
+    const [x,y,z]=turn(p,-.15,.22,-.117);
+    return [side*.502+.029+.904*x,side*.179+y,z];
+  };
+  function skeleton(side,t,a,detail){
+    const h=side<0?coral:violet;
+    for(const [finger,chain] of pose(t).entries()){
+      let p=frame(side,wrist);
+      for(let i=1;i<chain.length;i++){
+        const q=frame(side,chain[i]),r=(i===1?.033:.027-i*.002)*(finger===0?1.17:1);
+        line(p,q,a,0);
+        if(detail){
+          const axis=norm(sub(q,p)),v=norm(cross(axis,[0,0,1])),w=cross(axis,v);
+          for(let j=0;j<17;j++){
+            const s=j/16;
+            for(let k=0;k<9;k++){
+              const angle=(k+.49*(j%2))*TAU/9;
+              const d=r*(1-.32*sin(PI*s));
+              dot(add(add(blend(p,q,s),v,d*cos(angle)),w,d*sin(angle)),a*.54,1.38,h);
+            }
+          }
+          mark(q,i===4?h:0,i===4?5.8:3.85,a);
+        }else dot(q,a,3.1,h);
+        p=q;
+      }
+    }
+    mark(frame(side,wrist),0,6,a);
+  }
+  for(const side of [-1,1]){
+    for(const t of [0,.32,.65,1])skeleton(side,t,.19,false);
+    for(const [finger,chain] of pose(0).entries()){
+      const tip=t=>frame(side,pose(t)[finger][chain.length-1]);
+      path(tip,32,.56,side<0?coral:violet);
+    }
+    morph(side<0?.21:6.75,side<0?3.48:10,t=>skeleton(side,t,side<0?1:.13+.87*t,true));
+  }
+  const code=q=>turn([0,.452*q,0],0,0,-.197);
+  // Filter banks use three different temporal strides around each gesture.
+  for(let k=0;k<9;k++){
+    const q=k/4-1,point=code(q*.38);
+    const left=add(frame(-1,[-.025,.361*q,0]),[0,0,-.1]);
+    const right=add(frame(1,[-.025,.361*q,0]),[0,0,-.1]);
+    const flow=t=>{
+      const s=abs(2*t-1),p=blend(point,t<.5?left:right,s);
+      return add(p,[.0,.028*sin(TAU*t*(3+k%3))*sin(PI*s),.14*sin(PI*s+q)]);
+    };
+    path(flow,85,.18);
+    const count=8*2**(k%3);
+    for(let j=1;j<count;j++)dot(flow(j/count),.56,2.26,j<count/2?coral:violet);
+    for(let j=0;j<6;j++){
+      const delay=2.2+k*.118+j*.076;
+      for(let side=0;side<2;side++){
+        morph(delay+side*3,delay+3+side*3,u=>{
+          const t=(side+u)*.5,p=flow(t);
+          for(let v=0;v<10;v++){
+            const r=random()-.5,a=random()*TAU;
+            const visible=side?1-u:u;
+            dot(add(p,[r*.054,.017*sin(a),.025*cos(a)]),.31*visible,1.39,side?violet:coral);
+          }
+        });
+      }
+    }
+    mark(point,0,4.3);
+  }
+  for(let j=0;j<4;j++)path(t=>add(code((2*t-1)*.42),[(j-1.5)*.012,0,.034*sin(TAU*t)]),64,.32);
+}
+
+
 function painter(el,software=false){
   let gl;
   try {if(!software)gl=el.getContext("webgl",{antialias:true,alpha:true,depth:false,premultipliedAlpha:true,failIfMajorPerformanceCaveat:false})}catch(_){}
@@ -629,42 +1210,113 @@ const app=$('#portfolio'),page=$('#page'),panel=$('.art'),frame=$('.frame');
 let canvas=$('#sculpture');
 const nav=all('.menu a[href^="#"]'),cards=all('.work'),intro=$('#about'),projects=$('#projects'),papers=$('#papers'),bar=$('.mast');
 const mobile=matchMedia('(max-width:649px)'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
-const rows=all('.pub-list li'),orbitLabel=$('#orbit'),relief=$('#relief');
+const list=$('.pub-list'),rows=all('.pub-list li'),orbitLabel=$('#orbit'),relief=$('#relief');
 const variants=all('#relief button'),visualsButton=$('#visuals');
 const flowZoom=$('#flow-zoom');
 let focused=false,readingPosition=0;
-function showFlow(enlarge){
+function showFigure(enlarge){
   if(enlarge===focused)return;
   cancelMove();
-  if(enlarge){
-    if(!visuals)setVisuals(true);
-    if(active!==0||transition)focusSection(intro,true);
-    readingPosition=page.scrollTop;
-  }
+  cancelSelection();
+  if(enlarge)readingPosition=page.scrollTop;
   focused=enlarge;
-  app.toggleAttribute('data-focus',focused);
-  flowZoom.title=focused?'Return to About':'Enlarge probability flow';
+  if(enlarge)app.dataset.focus=active==='about'?'flow':'paper';
+  else delete app.dataset.focus;
+  const noun=active==='about'?'probability flow':'figure';
+  flowZoom.title=focused?'Return to page':'Enlarge '+noun;
   flowZoom.setAttribute('aria-label',flowZoom.title);
-  if(!focused)page.scrollTop=readingPosition;
+  if(!focused){page.scrollTop=readingPosition;pin(selectedSection)}
   layout();
 }
-flowZoom.addEventListener('click',()=>showFlow(!focused));
+flowZoom.addEventListener('click',()=>showFigure(!focused));
 document.addEventListener('keydown',e=>{
-  if(focused&&e.key==='Escape'){showFlow(false);flowZoom.focus({preventScroll:true})}
+  if(focused&&e.key==='Escape'){showFigure(false);flowZoom.focus({preventScroll:true})}
 });
-const shapes=[
-  probabilityFlow,()=>build(arm),()=>build(knot),()=>build(surface),
-  landscape,()=>build(attractor),()=>orbits(max(1,rows.length))
-];
-const descriptions=[
-  'A Gaussian cloud flows into a curved distribution. The mesh shows a time slice with three local metric ellipses',
-  'A robot arm and three illustrative paths to a cube',
-  'Illustrative action paths winding around a knotted mesh',
-  'Three local movements across a curved sheet, shown schematically',
-  'Relative energy derived from the ALGD paper, with illustrative descent paths',
-  'A point following the two wings of a simulated Lorenz attractor',
-  'One orbit per publication, with the current paper in color'
-];
+
+// Stable paper IDs connect the project cards and the archive. The five
+// general presets remain available for new work and standalone projects.
+const imageSource=name=>'https://wenxuan52.github.io/images/publications/'+name+'.png';
+const papersById=new Map([
+  ['agentic-ttpo',{
+    name:'Agentic TTPO',preset:'arm',draw:repair,
+    source:'https://arxiv.org/pdf/2612.05579#page=5',credit:'Fig. 3',
+    key:[['ink','Prefix'],['pink','Local edit'],['blue','Policy resumes']],
+    detail:'The first reach misses the handle. An agent replays the same prefix and changes only the approach. The policy takes over at contact and swings the lid open. This is a schematic of the swivel-lid task.'
+  }],
+  ['mbdpo',{
+    name:'MBDPO',preset:'knot',draw:denoise,
+    source:imageSource('mbdpo'),credit:'Fig. 2',
+    key:[['coral','Noise'],['wire','Behavior'],['blue','Guided actions']],
+    detail:'Each strand is a candidate action sequence. As noise clears, the strands gather along routes with high predicted returns and good support in the data. In this sketch, the bottom route scores highly but has little support.'
+  }],
+  ['fisher-decorator',{
+    name:'Fisher Decorator',preset:'surface',draw:decorate,
+    source:imageSource('fisher-decorator'),credit:'Fig. 1',
+    key:[['coral','Behavior'],['ellipse','Fisher metric'],['blue','Refined']],
+    detail:'The ellipses show equal-cost steps under a local Fisher metric. Even with the same reward gradient, the preferred displacement changes with the shape of the action distribution.'
+  }],
+  ['information-koopman',{
+    name:'Information Koopman',preset:'attractor',draw:spectrum,
+    source:imageSource('infokoopman'),credit:'Fig. 1',
+    key:[['coral','Mutual information'],['blue','With entropy']],
+    detail:'Each peak represents a spectral mode. A fixed information budget concentrates on a few modes at first. Adding von Neumann entropy spreads the same particles over more modes in this water-filling example.'
+  }],
+  ['diffusion-posterior',{
+    name:'RDP-DPS',draw:posterior,
+    source:imageSource('diffusion-posterior'),credit:'Fig. 1',
+    key:[['coral','Standard DPS'],['blue','RDP-DPS']],
+    detail:'One of three observations drifts away from the other two. In this scalar example, the standard posterior follows the outlier. RDP-DPS downweights large residuals to limit their influence.'
+  }],
+  ['pgmsnn',{
+    name:'PgMSNN',draw:dispersive,
+    source:imageSource('PgMSNN'),credit:'Heatmap',
+    key:[['ink','Initial step'],['blue','Wave train']],
+    detail:'Time runs from the black step to the blue profile. Successive slices show the step developing a dispersive wave train. Heights are estimated from the color scale of the published heatmap.'
+  }],
+  ['mstcn-vae',{
+    name:'MSTCN-VAE',draw:gesture,
+    source:imageSource('mstcn-vae'),credit:'Architecture',
+    key:[['coral','Gesture'],['ink','Latent code'],['blue','Reconstruction']],
+    detail:'A small finger movement is sampled at several time scales. The encoder compresses the joint sequence into a latent code and the decoder reconstructs the gesture. The pose illustrates the process.'
+  }],
+  ['pinn',{
+    name:'MNLS · PINN',draw:soliton,
+    source:imageSource('PINN'),credit:'Heatmap',
+    key:[['coral','t = −0.5'],['pink','t = 0'],['blue','t = 0.5']],
+    detail:'A physics-informed network reconstructs the traveling pulse. The three highlighted profiles follow the soliton across the domain. Relative amplitudes are estimated from the original heatmap.'
+  }]
+]);
+const presets=new Map([
+  ['about',[probabilityFlow,'A Gaussian cloud flows into a curved distribution. The mesh shows a time slice with three local metric ellipses.']],
+  ['arm',[()=>build(arm),'A robot arm and three illustrative paths to a cube.']],
+  ['knot',[()=>build(knot),'Illustrative paths winding around a knotted mesh.']],
+  ['surface',[()=>build(surface),'Three local movements across a curved sheet.']],
+  ['landscape',[landscape,'Relative energy derived from the ALGD paper, with illustrative descent paths.']],
+  ['attractor',[()=>build(attractor),'A point following the two wings of a simulated Lorenz attractor.']],
+  ['orbits',[()=>orbits(max(1,rows.length)),'One orbit per publication, with the current paper in color.']]
+]);
+const cache=new Map();
+function scene(id){
+  if(!cache.has(id)){
+    const figure=papersById.get(id);
+    const item=figure?illustration(figure.draw):presets.get(id)[0]();
+    item.elapsed=0;
+    cache.set(id,item);
+  }
+  return cache.get(id);
+}
+function figureFor(node){
+  if(node===intro)return 'about';
+  if(node===papers)return 'orbits';
+  const {paper:id,scene:preset}=node.dataset;
+  if(node.parentElement===list){
+    if(id==='algd')return 'landscape';
+    return papersById.has(id)?id:'orbits';
+  }
+  if(papersById.has(id)&&(papersById.get(id).preset||'surface')===preset)return id;
+  return presets.has(preset)?preset:'surface';
+}
+
 let render;
 try{render=painter(canvas)}
 catch(err){
@@ -673,13 +1325,11 @@ catch(err){
   canvas=fresh;
   render=painter(fresh,true);
 }
-const cache=Array(shapes.length);
-function scene(i){return cache[i]||(cache[i]=shapes[i]())}
 let visuals=true;
 try{visuals=localStorage.getItem('wy:visuals')!=='off'}catch(_){}
 let paper=0,highlight=-1,augmentation=1,change=null;
 let dark=false,paused=reduce.matches,onScreen=true;
-let active=0,display=scene(0).points,mesh=scene(0).lines,amount=1;
+let active='about',display=scene(active).points,mesh=scene(active).lines,amount=1;
 let spin=0,previous=0,lastPaint=0,request=0,dirty=true;
 let drag=0,aimX=0,aimY=0,offsetX=0,offsetY=0,pointer=null;
 let transition=null,print=1;
@@ -700,48 +1350,122 @@ function queue(){
   dirty=true;
   if(onScreen&&!document.hidden&&!request) request=requestAnimationFrame(tick);
 }
-function sceneParameter(index){
-  return index===4?augmentation:paper;
-}
-// The selected card and its sculpture are independent. Reordering cards or
-// assigning the same sculpture twice must not change the article in focus.
-const sceneIds={arm:1,knot:2,surface:3,landscape:4,attractor:5};
-let selectedSection=intro;
-function select(section,immediate=false){
-  if(section===projects)section=cards[0]||papers;
-  if(section===selectedSection&&!immediate)return;
-  selectedSection=section;
-  const index=section===intro?0:section===papers?6:sceneIds[section.dataset.scene]||3;
-  cards.forEach(node=>node.classList.toggle('current',node===section));
-  if(index===active&&!immediate)return;
-  const target=scene(index);
-  if(immediate||paused||!visuals){
-    print=index===0?1:0;
-    transition=null;display=target.points;mesh=target.lines;amount=1;
-  }else{
-    target.update(spin,sceneParameter(index));
-    // Start from the current positions, including an unfinished transition on rapid scroll.
-    transition={from:display===scratch?display.slice():display,to:target.points,
-      fromPrint:print,prev:mesh,next:target.lines,opacity:amount,start:performance.now()};
+
+// Selection belongs to the article, not the shape. The same figure can
+// appear in Projects and Publications without losing its place or replaying.
+const figureHead=$('.figure-head'),figureKey=$('.figure-key'),figureDetail=$('.figure-detail');
+const motionButton=$('#motion');
+const number=n=>String(n).padStart(2,'0');
+let selectedSection=intro,pendingSection=null,pendingTimer=0,pendingHover=false;
+let pinned=null,pinnedAt=0,lastScroll=-Infinity;
+function showLabels(row){
+  const fig=papersById.get(active),inList=row>=0||selectedSection===papers;
+  const counter=row<0?'':number(row+1)+' / '+number(rows.length);
+  cards.forEach(node=>node.classList.toggle('current',node===selectedSection));
+  const lit=visuals?row:-1;
+  if(highlight!==lit){
+    if(highlight>=0){
+      rows[highlight].classList.remove('lit');
+      rows[highlight].querySelector('.show-figure').removeAttribute('aria-current');
+    }
+    highlight=lit;
+    if(lit>=0){
+      rows[row].classList.add('lit');
+      rows[row].querySelector('.show-figure').setAttribute('aria-current','true');
+    }
   }
-  active=index;
-  flowZoom.hidden=index!==0;
-  relief.hidden=index!==4;
-  orbitLabel.hidden=index!==6||!rows.length;
-  updatePaper();
-  if(visuals)render.resize();
-  aimX=aimY=0;
-  const where=active===0?0:active===6?2:1;
+  const where=active==='about'?0:inList?2:1;
   nav.forEach((node,i)=>{
     if(i===where)node.setAttribute('aria-current','location');
     else node.removeAttribute('aria-current');
   });
-  canvas.setAttribute('aria-label',descriptions[active]+'. Drag horizontally or use arrow keys to rotate.');
+  flowZoom.hidden=active!=='about'&&!fig;
+  flowZoom.title=fig?'Enlarge figure':'Enlarge probability flow';
+  flowZoom.setAttribute('aria-label',flowZoom.title);
+  relief.hidden=active!=='landscape';
+  orbitLabel.hidden=active!=='orbits'||row<0;
+  if(!orbitLabel.hidden)orbitLabel.textContent=counter+'   ·   '+rows[row].querySelector('.meta').textContent;
+  figureHead.hidden=figureKey.hidden=!fig;
+  frame.toggleAttribute('data-figure',!!fig);
+  if(fig){
+    $('.figure-number').textContent=counter;
+    $('.figure-name').textContent=fig.name;
+    const link=$('.figure-source');
+    link.href=fig.source;
+    link.textContent=fig.credit+' ↗';
+    link.setAttribute('aria-label',fig.name+' · Open the original figure in a new tab');
+    figureKey.replaceChildren(...fig.key.map(([ink,text])=>{
+      const item=document.createElement('span');
+      item.dataset.ink=ink;
+      item.textContent=text;
+      return item;
+    }));
+    figureDetail.textContent=fig.detail;
+  }
+  const description=fig ? fig.name+'. '+fig.detail : presets.get(active)[1];
+  canvas.setAttribute('aria-label',description+' Drag or use the arrow keys to rotate.');
+  updateMotionButton();
+}
+function cancelSelection(){
+  clearTimeout(pendingTimer);
+  pendingSection=null;
+  pendingHover=false;
+}
+function settle(section,hover=false){
+  if(pendingSection===section&&pendingHover===hover)return;
+  cancelSelection();
+  if(section===selectedSection)return;
+  if(!visuals){select(section);return}
+  pendingSection=section;
+  pendingHover=hover;
+  pendingTimer=setTimeout(()=>select(section),hover?300:196);
+}
+function select(section,immediate=false){
+  cancelSelection();
+  if(section===projects)section=cards[0]||papers;
+  if(section===papers)section=rows[0]||papers;
+  if(section===selectedSection&&!immediate)return;
+  if(localReplay&&section!==selectedSection){paused=true;localReplay=false}
+  selectedSection=section;
+  const row=rows.indexOf(section),id=figureFor(section),prior=active;
+  active=id;
+  paper=max(0,row);
+  const target=scene(id);
+  if(paused&&target.duration)target.elapsed=target.duration;
+  showLabels(row);
+  if(id===prior&&!immediate){queue();return}
+  if(immediate||paused||!visuals){
+    print=id==='about'?1:0;
+    transition=null;display=target.points;mesh=target.lines;amount=1;
+  }else{
+    advance(target);
+    // If the reader changes direction, start from the partially morphed cloud.
+    const direct=!!target.duration&&!!scene(prior).duration;
+    transition={from:display===scratch?display.slice():display,to:target.points,
+      direct,fromPrint:print,prev:mesh,next:target.lines,opacity:amount,start:performance.now()};
+  }
+  if(visuals)render.resize();
+  aimX=aimY=0;
   queue();
 }
+function advance(item){
+  if(item.duration)return item.update(item.elapsed);
+  return item.update(spin,active==='landscape'?augmentation:paper);
+}
+function updateMotionButton(){
+  const item=scene(active);
+  const done=!!item.duration&&item.elapsed>=item.duration;
+  const action=done?'Replay figure':paused?'Resume motion':'Pause motion';
+  if(motionButton.title===action)return;
+  motionButton.title=action;
+  motionButton.setAttribute('aria-label',action);
+  motionButton.dataset.paused=String(paused);
+  motionButton.toggleAttribute('data-replay',done);
+}
+
 function dissolve(t){
-  const {from,to,prev,next,opacity,fromPrint}=transition;
-  print=mix(fromPrint,active===0?1:0,smooth(t));
+  const {from,to,prev,next,opacity,fromPrint,direct}=transition;
+  print=mix(fromPrint,active==='about'?1:0,smooth(t));
   if(t>=1){ transition=null;display=to;mesh=next;amount=1;return }
   mesh=t<.5?prev:next;
   amount=t<.5?opacity*(1-smooth(t/.25)):smooth((t-.69)/.31);
@@ -749,7 +1473,7 @@ function dissolve(t){
   for(let i=0,j=0;i<scratch.length;i+=6,j+=4){
     const delay=.115*velocity[j+3]+.068*clamp(.5+from[i+1]*.58);
     const u=smooth((t-delay)/.817);
-    const v=4*u*(1-u),k=v*.86,remain=1-.99*v*v;
+    const v=4*u*(1-u),k=v*(direct?.19:.86),remain=1-(direct?.19:.99)*v*v;
     const dx=velocity[j],dy=velocity[j+1];
     scratch[i]=remain*mix(from[i],to[i],u)+(ca*dx-sa*dy)*k;
     scratch[i+1]=remain*mix(from[i+1],to[i+1],u)+(sa*dx+ca*dy)*k;
@@ -760,53 +1484,47 @@ function dissolve(t){
   }
   display=scratch;
 }
-function updatePaper(){
-  const next=active===6&&visuals&&rows.length?paper:-1;
-  if(highlight===next)return;
-  if(highlight>=0)rows[highlight].classList.remove('lit');
-  highlight=next;
-  if(next<0)return;
-  const row=rows[next];
-  row.classList.add('lit');
-  const two=n=>String(n).padStart(2,'0');
-  orbitLabel.textContent=two(next+1)+' / '+two(rows.length)+'   ·   '+row.querySelector('.meta').textContent;
-  queue();
-}
-function trackPaper(){
-  if(active!==6||!visuals||!rows.length)return;
+
+// Keep the first and last items reachable even if several papers fit at once.
+function readingRow(){
+  if(!rows.length)return papers;
   const top=page.getBoundingClientRect().top+exposedTop();
   const height=page.clientHeight-exposedTop();
   const tail=page.scrollHeight-page.clientHeight-page.scrollTop;
   const travelled=top+min(76,max(20,height*.09))-papers.getBoundingClientRect().top;
   const progress=clamp(travelled/max(1,travelled+tail));
-  const focus=rows.findIndex(row=>row.contains(document.activeElement));
-  if(focus>=0&&abs(focusAt-page.scrollTop)<2){
-    paper=focus;
-  }else{
-    // Sweep the reading position from the first paper to the last, even on tall screens.
-    const center=el=>{const rect=el.getBoundingClientRect();return rect.top+rect.height/2};
-    const line=mix(center(rows[0]),center(rows.at(-1)),progress);
-    paper=0;
-    for(let i=1;i<rows.length;i++){
-      if(rows[i].getBoundingClientRect().top>line)break;
-      paper=i;
-    }
+  const center=el=>{const rect=el.getBoundingClientRect();return rect.top+rect.height/2};
+  const line=mix(center(rows[0]),center(rows.at(-1)),progress);
+  let index=0;
+  for(let i=1;i<rows.length;i++){
+    if(rows[i].getBoundingClientRect().top>line)break;
+    index=i;
   }
-  updatePaper();
+  return rows[index];
 }
-let focusAt=-1;
-rows.forEach((row,i)=>{
-  function emphasize(){paper=i;updatePaper()}
-  row.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')emphasize()});
-  row.addEventListener('focusin',()=>{
-    focusAt=page.scrollTop;emphasize();
-    requestAnimationFrame(()=>{
-      if(row.contains(document.activeElement)){focusAt=page.scrollTop;emphasize()}
-    });
+function pin(section){
+  pinned=section;
+  pinnedAt=page.scrollTop;
+}
+rows.forEach(row=>{
+  row.querySelector('.show-figure').hidden=false;
+  // A programmatic scroll can put a new row under a stationary cursor.
+  // Only real pointer movement should override an explicit Figure click.
+  row.addEventListener('pointermove',e=>{
+    if(visuals&&!navigating&&e.pointerType==='mouse'&&(e.movementX||e.movementY)
+      &&performance.now()-lastScroll>150)settle(row,true);
   });
-  row.addEventListener('pointerdown',emphasize);
+  row.addEventListener('pointerleave',()=>{
+    if(pendingHover&&pendingSection===row)cancelSelection();
+  });
+  row.addEventListener('focusin',e=>{
+    if(!visuals||!e.target.matches(':focus-visible'))return;
+    select(row);
+    pin(row);
+    requestAnimationFrame(()=>{if(row.contains(document.activeElement))pin(row)});
+  });
 });
-$('.pub-list').addEventListener('pointerleave',trackPaper);
+
 variants.forEach((button,i)=>button.addEventListener('click',()=>{
   variants.forEach((b,n)=>b.setAttribute('aria-pressed',String(i===n)));
   change={start:performance.now(),from:augmentation,to:i};
@@ -814,33 +1532,47 @@ variants.forEach((button,i)=>button.addEventListener('click',()=>{
 }));
 function paint(){
   if(!visuals)return;
-  const yaw=offsetX+sin(spin*.65)*(active===0?.085:.135);
-  const pitch=offsetY+sin(spin*.9)*.047;
-  const changed=scene(active).update(spin,sceneParameter(active));
-  const meshChanged=!!transition||changed||active===6||active===4;
-  render.draw(display,mesh,amount,yaw,pitch,meshChanged,spin,print);
+  const item=scene(active);
+  // Freeze a completed plate. The reader can still turn it or replay it.
+  const drift=item.duration?sin(TAU*item.elapsed/item.duration):0;
+  const yaw=offsetX+(item.duration?.043*drift:sin(spin*.65)*(active==='about'?.085:.135));
+  const pitch=offsetY+(item.duration?.017*drift:sin(spin*.9)*.047);
+  const changed=advance(item);
+  const meshChanged=!!transition||changed||active==='orbits'||active==='landscape';
+  render.draw(display,mesh,amount,yaw,pitch,meshChanged,item.duration?0:spin,print);
 }
 function tick(time){
   request=0;
   if(document.hidden||!onScreen)return;
   if(geometryDirty)measure();
   if(!visuals)return;
-  const step=transition||change||drag||abs(offsetX-aimX)>.01?12:31;
+  const item=scene(active);
+  const moving=()=>abs(offsetX-aimX)+abs(offsetY-aimY)>.0008;
+  const step=transition||change||drag||moving()?12:31;
   if(dirty||time-lastPaint>=step){
     const dt=min(64,max(0,time-previous));previous=time;
-    if(!paused)spin+=dt*.001;
+    if(!paused){
+      spin+=dt*.001;
+      if(item.duration&&!transition){
+        item.elapsed=min(item.duration,item.elapsed+dt*.001);
+        if(item.elapsed===item.duration)updateMotionButton();
+      }
+    }
     if(change){
       const t=paused?1:clamp((time-change.start)/680);
       augmentation=mix(change.from,change.to,smooth(t));
       if(t===1)change=null;
     }
-    if(transition)dissolve((time-transition.start)/935);
+    if(transition)dissolve(clamp((time-transition.start)/(transition.direct?1080:935)));
     const k=paused?1:1-exp(-dt/(pointer?42:134));
-    offsetX=mix(offsetX,aimX,k); offsetY=mix(offsetY,aimY,k);
+    offsetX=mix(offsetX,aimX,k);offsetY=mix(offsetY,aimY,k);
+    if(!moving()){offsetX=aimX;offsetY=aimY}
     paint();lastPaint=time;dirty=false;
   }
-  if(!request&&(!paused||transition||change))request=requestAnimationFrame(tick);
+  const playing=!paused&&(!item.duration||item.elapsed<item.duration);
+  if(!request&&(playing||transition||change||moving()))request=requestAnimationFrame(tick);
 }
+
 function toggleMode(to){
   dark=to;
   app.dataset.tone=dark?'dark':'light';
@@ -849,24 +1581,34 @@ function toggleMode(to){
   b.setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');
   render.colors(dark);queue();
 }
+let localReplay=false;
 function motion(value){
   paused=value;
-  const b=$('#motion');
-  b.dataset.paused=String(paused);
-  b.setAttribute('aria-label',paused?'Resume motion':'Pause motion');
   if(paused&&transition)dissolve(1);
+  updateMotionButton();
   queue();
 }
 $('#theme').addEventListener('click',()=>toggleMode(!dark));
-$('#motion').addEventListener('click',()=>motion(!paused));
-reduce.addEventListener('change',()=>motion(reduce.matches));
+motionButton.addEventListener('click',()=>{
+  const item=scene(active);
+  if(item.duration&&item.elapsed===item.duration){
+    localReplay=localReplay||paused;
+    item.elapsed=0;
+    motion(false);
+  }else motion(!paused);
+});
+reduce.addEventListener('change',()=>{
+  localReplay=false;
+  if(reduce.matches)for(const item of cache.values())if(item.duration)item.elapsed=item.duration;
+  motion(reduce.matches);
+});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue()});
 if('IntersectionObserver' in window){
   new IntersectionObserver(([e])=>{onScreen=e.isIntersecting;if(onScreen)queue()}).observe(app);
 }
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();onScreen=false});
 canvas.addEventListener('webglcontextrestored',()=>{render=painter(canvas);render.resize();render.colors(dark);onScreen=true;queue()});
-const boundYaw=x=>active===0?clamp(x,-.51,.51):clamp(x,-1.1,1.1);
+const boundYaw=x=>active==='about'||papersById.has(active)?clamp(x,-.51,.51):clamp(x,-1.1,1.1);
 canvas.addEventListener('pointerdown',e=>{
   if(!e.isPrimary||e.button!==0)return;
   pointer={x:e.clientX,y:e.clientY,yaw:offsetX,pitch:offsetY};drag=1;
@@ -906,11 +1648,19 @@ function measure(){
   const introHeight=intro.offsetHeight,scroll=page.scrollTop;
   if(visuals&&!mobile.matches){
     const space=h-head;
+    // The sticky column rises when the footer comes into view. Preserve
+    // headroom for the source link as well as space below for the legend.
+    const raised=max(0,limit-panel.getBoundingClientRect().top);
+    frame.style.setProperty('--fit',max(176,space-raised-39)+'px');
     const start=min(0,max((introHeight-space)*.5-7,(frame.offsetHeight-space)*.5+13));
     const reading=min(0,(max(654,frame.offsetHeight+108)-space)*.5);
-    frame.style.setProperty('--lift',mix(start,reading,smooth(scroll/introHeight)).toFixed(2)+'px');
+    const floorLift=raised+(frame.offsetHeight-space)/2+17;
+    const lift=mix(start,reading,smooth(scroll/introHeight));
+    frame.style.setProperty('--lift',(frame.hasAttribute('data-figure')?max(floorLift,lift):lift).toFixed(2)+'px');
   }
   if(navigating)return;
+  if(pinned&&abs(scroll-pinnedAt)<2)return;
+  pinned=null;
   // In portrait view several cards fit onscreen. Do not skip an entire short card
   // just because the bottom section is already visible.
   const anchor=min(76,max(20,area*.09));
@@ -925,7 +1675,7 @@ function measure(){
     if(papers.getBoundingClientRect().top<limit+min(area*.46,anchor+186)&&(!cards.length||cards.at(-1).getBoundingClientRect().top<limit))next=papers;
   }
   if(scroll<6)next=intro;
-  select(next);trackPaper();
+  settle(next===papers?readingRow():next);
 }
 function layout(){
   if(visuals)render.resize();
@@ -933,30 +1683,32 @@ function layout(){
 }
 new ResizeObserver(layout).observe(page);
 new ResizeObserver(layout).observe(canvas);
-page.addEventListener('scroll',()=>{geometryDirty=true;queue()},{passive:true});
+page.addEventListener('scroll',()=>{lastScroll=performance.now();geometryDirty=true;queue()},{passive:true});
 function cancelMove(){
   if(scrollRequest)cancelAnimationFrame(scrollRequest);
   scrollRequest=0;navigating=false;
 }
 function focusSection(el,instant=false){
-  if(focused)showFlow(false);
+  if(focused)showFigure(false);
   cancelMove();
   const space=page.clientHeight-exposedTop();
   const margin=cards.includes(el)?12:min(76,max(20,space*.09));
   const start=page.scrollTop;
   const end=el===intro?0:clamp(el.getBoundingClientRect().top-page.getBoundingClientRect().top+start-exposedTop()-margin,0,page.scrollHeight-page.clientHeight);
   select(el,instant);
-  if(paused||instant||abs(end-start)<2){page.scrollTop=end;measure();return}
+  const finish=()=>{page.scrollTop=end;cancelMove();pin(selectedSection);measure()};
+  if(paused||instant||abs(end-start)<2){finish();return}
   navigating=true;
   const t0=performance.now();
   function travel(t){
     const x=clamp((t-t0)/620);
     page.scrollTop=mix(start,end,1-pow(1-x,4));
     if(x<1)scrollRequest=requestAnimationFrame(travel);
-    else{cancelMove();measure()}
+    else finish();
   }
   scrollRequest=requestAnimationFrame(travel);
 }
+
 for(const event of ['wheel','touchstart','keydown'])page.addEventListener(event,cancelMove,{passive:true});
 all('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{
   if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
@@ -967,7 +1719,7 @@ all('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{
 }));
 window.addEventListener('hashchange',()=>{
   const el=document.getElementById(location.hash.slice(1));
-  if(el===projects||el?.dataset.scene)focusSection(el,true);
+  if(el===projects||el?.dataset.scene||rows.includes(el))focusSection(el,true);
   else if(!location.hash)focusSection(intro,true);
 });
 cards.forEach(card=>{
@@ -992,7 +1744,7 @@ function setVisuals(show,initial=false){
   if(!initial){
     try{localStorage.setItem('wy:visuals',app.dataset.visuals)}catch(_){}
     if(anchor)page.scrollTop+=anchor.getBoundingClientRect().top-(top+exposedTop()+gap);
-    select(selectedSection,true);
+    select(selectedSection,true);pin(selectedSection);
     measure();
   }
   layout();
@@ -1001,17 +1753,27 @@ visualsButton.addEventListener('click',()=>setVisuals(!visuals));
 setVisuals(visuals,true);
 toggleMode(false);motion(paused);render.resize();
 const hashTarget=document.getElementById(location.hash.slice(1));
-if(hashTarget===projects||hashTarget?.dataset.scene)focusSection(hashTarget,true);
+if(hashTarget===projects||hashTarget?.dataset.scene||rows.includes(hashTarget)){
+  focusSection(hashTarget,true);
+  // The browser may apply its own fragment scroll after the deferred script.
+  // Accept that offset without guessing a different row from the viewport.
+  window.addEventListener('load',()=>{
+    if(hashTarget===document.getElementById(location.hash.slice(1))){
+      cancelSelection();
+      pin(selectedSection);
+    }
+  },{once:true});
+}
 else{select(intro,true);measure()}
 paint();
-// Keep initial work to the first sculpture. Prepare the rest one at a time.
-let preload=1;
+// Prepare only the figures used on this page, one idle turn at a time.
+const upcoming=[...new Set([...cards,...rows].map(figureFor))];
 function prepare(){
-  if(!visuals||preload>=shapes.length)return;
-  scene(preload++);
-  if('requestIdleCallback' in window)requestIdleCallback(prepare,{timeout:1000});
-  else setTimeout(prepare,120);
+  if(!visuals||document.hidden||!upcoming.length)return;
+  scene(upcoming.shift());
+  if('requestIdleCallback' in window)requestIdleCallback(prepare,{timeout:1350});
+  else setTimeout(prepare,190);
 }
-setTimeout(prepare,240);
+setTimeout(prepare,350);
 
 })();
