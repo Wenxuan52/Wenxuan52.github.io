@@ -812,75 +812,211 @@ function decorate({dot,line,arrow,path,mark,morph,random}){
 }
 
 
-// Information Shapes Koopman Representation, Fig. 1b,c. Water-filling
-// example with conjugate mode pairs on a unit-circle diagram. Allocate a
-// fixed budget to log(1+s_i p_i) with or without spectral entropy H(p).
-function spectrum({path,arrow,mark,dot,line,morph,random}){
-  const strengths=[1.34,10,.87,1.76,.81,4.65,1.29,1.91];
-  const gain=strengths.concat(strengths.slice().reverse()),n=gain.length;
-  function allocate(entropy){
-    let low=0,high=20,p;
-    for(let j=0;j<36;j++){
-      const level=(low+high)/2;
-      p=gain.map(s=>{
-        if(!entropy)return max(0,1/level-1/s);
-        let lo=0,hi=1;
-        for(let i=0;i<27;i++){
-          const a=(lo+hi)/2;
-          if(s/(1+s*a)-entropy*(Math.log(a)+1)>level)lo=a;
-          else hi=a;
+// Information Shapes Koopman Representation, Fig. 1b,c. 3D Gaussian spectral
+// density over the complex eigenvalue plane. Information starts collapsed near
+// the origin, then spreads outward into conjugate modes both inside the disk
+// and along the unit circle as von Neumann spectral entropy is added.
+function spectrum({path,arrow,mark,dot,line,morph,random,gaussian}){
+  const R=1.24;
+  const view=(u,v,h=0)=>turn([.645*u,-.335+h,.645*v],-.42,.62,-.07);
+  const addG=(list,x,z,a,s,w=a)=>list.push({x,z,a,s,w,r:hypot(x,z)});
+
+  // Stage 0: collapsed central 3D Gaussian mass (redundant / short-term modes).
+  const core=[];
+  addG(core,0,0,.76,.22,.56);
+  addG(core,.15,.12,.22,.16,.15);
+  addG(core,.15,-.12,.22,.16,.15);
+  addG(core,-.16,0,.18,.17,.14);
+
+  // Stage 1: spread Koopman spectrum with conjugate modes BOTH inside the
+  // unit disk (damped/transient) and along the unit circle (persistent).
+  const spread=[];
+  // Unit-circle conjugate pairs (persistent Koopman modes, |lambda| ~ 1).
+  for(const [r,deg,a,s] of [
+    [.98,26,.55,.175],
+    [.99,74,.49,.175],
+    [.97,126,.44,.18],
+    [.95,162,.36,.175],
+  ]){
+    const th=deg*PI/180,x=r*cos(th),z=r*sin(th);
+    addG(spread,x,z,a,s,a);
+    addG(spread,x,-z,a,s,a);
+  }
+  // Interior conjugate pairs (damped modes strictly inside |lambda| < 1).
+  for(const [r,deg,a,s] of [
+    [.55,36,.42,.165],
+    [.62,108,.38,.17],
+    [.45,152,.32,.165],
+  ]){
+    const th=deg*PI/180,x=r*cos(th),z=r*sin(th);
+    addG(spread,x,z,a,s,a*.92);
+    addG(spread,x,-z,a,s,a*.92);
+  }
+  // Low residual central mode.
+  addG(spread,0,0,.15,.22,.22);
+
+  function density(modes,u,v){
+    let sum=0;
+    for(const m of modes){
+      const dx=u-m.x,dz=v-m.z;
+      sum+=m.a*exp(-(dx*dx+dz*dz)/(2*m.s*m.s));
+    }
+    return sum;
+  }
+  const h0=(u,v)=>density(core,u,v);
+  const h1=(u,v)=>density(spread,u,v);
+  const surfaceHue=(stage,u,v,h)=>{
+    if(!stage)return coral-.16*clamp(h);
+    const radial=clamp((hypot(u,v)-.22)/.76);
+    // Warm-rose residual core transitioning into deep indigo/blue interior & rim modes.
+    return mix(coral-.22,violet+.18*(1-clamp(h*1.4)),smooth(radial));
+  };
+
+  // Static complex spectral plane: axes, faint reference rings, dashed unit circle.
+  for(const q of [0,.25])arrow(view(-1.32*cos(q*TAU),-1.32*sin(q*TAU)),view(1.32*cos(q*TAU),1.32*sin(q*TAU)),.42,0,.04);
+  for(const r of [.52,R])path(t=>view(r*cos(t*TAU),r*sin(t*TAU)),120,r===R?.14:.17,0);
+  // Dashed unit circle |lambda| = 1 matching Fig. 1b.
+  const dashes=48;
+  for(let i=0;i<dashes;i++){
+    const a0=i/dashes*TAU,a1=(i+.58)/dashes*TAU;
+    path(t=>view(cos(mix(a0,a1,t)),sin(mix(a0,a1,t))),4,.72,0);
+  }
+  // Subtle ghost reference of the collapsed central core on the base plane.
+  path(t=>view(.30*cos(t*TAU),.30*sin(t*TAU)),72,.28,coral);
+  for(let i=-16;i<=16;i++){
+    const u=i/16*.55;
+    dot(view(u,0,h0(u,0)),.26,1.35,coral);
+  }
+
+  // Layer 1: Sculpted 3D Gaussian wireframe (orthogonal slices + lifted rings).
+  // Morphs smoothly from central bell to multi-modal peaks and valleys.
+  const slices=19,seg=52;
+  morph(.85,8.85,stage=>{
+    const H=stage?h1:h0;
+    for(let i=0;i<slices;i++){
+      const c=(i/(slices-1)*2-1)*(R*.94);
+      const span=sqrt(max(0,R*R-c*c));
+      if(span<.12)continue;
+      const drawSlice=alongU=>{
+        let prev=null,prevH=0;
+        for(let j=0;j<=seg;j++){
+          const s=(j/seg*2-1)*span;
+          const u=alongU?s:c,v=alongU?c:s;
+          const h=H(u,v),p=view(u,v,h);
+          if(prev){
+            const hm=.5*(h+prevH);
+            const alpha=.10+.52*sqrt(clamp(hm*1.25));
+            line(prev,p,alpha,surfaceHue(stage,u,v,hm));
+          }
+          prev=p;prevH=h;
         }
-        return (hi+lo)/2;
-      });
-      if(p.reduce((a,b)=>a+b)>1)low=level;else high=level;
+      };
+      drawSlice(true);
+      drawSlice(false);
     }
-    return p;
-  }
-  const weights=[allocate(0),allocate(1.45)];
-  const rim=(q,r=1,h=0)=>turn([.705*r*cos(q*TAU),-.306+h,-.705*r*sin(q*TAU)],-.26,.659,-.117);
-  const height=(mass,local)=>.995*sqrt(mass/.32)*(.08+.92*cos(local*PI)**2);
-  for(let j=0;j<8;j++){
-    const r=.34+j*.11;
-    path(q=>rim(q,r),140,j===6?.75:.155);
-  }
-  for(const q of [0,.25])arrow(rim(q,-1.21),rim(q,1.21),.49,0,.042);
-  for(let i=0;i<n;i++){
-    const q=(i+.5)/n;
-    line(rim(q,.1),rim(q,1.14),.21);
-    mark(rim(q),0,4);
-    for(let j=0;j<8;j++)dot(rim(q,.2+.58*random()),.35,1.54,coral);
-    const wave=(stage,f,r=1)=>rim(q+f/n,r,height(weights[stage][i],f));
-    // Keep the concentrated profile as a quiet reference after redistribution.
-    if(weights[0][i]>0){
-      path(t=>wave(0,t-.5),52,.56,coral);
-      for(let j=0;j<=50;j+=2)dot(wave(0,j/50-.5),.75,1.86,coral);
-    }
-    morph(.94,9.54,stage=>{
-      const a=weights[stage][i]>0?.64:0,h=stage?violet:coral;
-      for(let j=0;j<13;j++){
-        const f=j/12;
-        path(t=>wave(stage,t-.5,.864+.272*f),33,a*(j%6?.45:1),h);
-        line(wave(stage,f-.5,.864),wave(stage,f-.5,1.136),a*.82,h);
-        if(j%2===0)line(rim(q+(f-.5)/n),wave(stage,f-.5),a*.62,h);
+    // Lifted concentric rings highlight unit-circle modes and interior modes.
+    for(const [r,baseA] of [[1.0,.62],[.56,.44]]){
+      const steps=84;
+      let prev=null,prevH=0;
+      for(let j=0;j<=steps;j++){
+        const th=j/steps*TAU,u=r*cos(th),v=r*sin(th);
+        const h=H(u,v),p=view(u,v,h);
+        if(prev){
+          const hm=.5*(h+prevH);
+          line(prev,p,baseA*(.28+.72*sqrt(clamp(hm*1.3))),surfaceHue(stage,u,v,hm));
+        }
+        prev=p;prevH=h;
       }
-      mark(wave(stage,0),h,4.6,a*1.4);
-    });
-  }
-  // Match quantiles, so the same number of particles redistributes over
-  // the spectrum as entropy is added. The height is compressed for clarity.
-  function modeAt(stage,f){
-    let i=0;
-    while(i<n-1&&f>weights[stage][i])f-=weights[stage][i++];
-    return i;
-  }
-  for(let k=0;k<16;k++)morph(.71+k*.067,9.03+k*.052,stage=>{
-    for(let j=k;j<12544;j+=16){
-      const i=modeAt(stage,(j+.5)/12544),f=(random()+random()-1)*.5;
-      const y=height(weights[stage][i],f),r=.875+.25*random();
-      const p=rim((i+.5+f)/n,r,y*(.025+.975*random()));
-      dot(p,.32+.24*r,1.39,stage?-.93+.26*y:coral-.2*y);
     }
   });
+
+  // Layer 2: Dense 3D Gaussian surface point cloud, staggered radially outward
+  // so the center visibly subsides first and pushes energy into interior & rim peaks.
+  const grid=86,bands=10;
+  const gridPts=Array.from({length:bands},()=>[]);
+  for(let i=0;i<=grid;i++){
+    const u=(i/grid*2-1)*R;
+    for(let j=0;j<=grid;j++){
+      const v=(j/grid*2-1)*R;
+      const r=hypot(u,v);
+      if(r>R)continue;
+      const b=min(bands-1,floor(r/R*bands));
+      gridPts[b].push([u,v,h0(u,v),h1(u,v)]);
+    }
+  }
+  for(let b=0;b<bands;b++){
+    const f=b/(bands-1);
+    morph(.72+f*1.35,7.45+f*1.45,stage=>{
+      for(const [u,v,y0,y1] of gridPts[b]){
+        const h=stage?y1:y0;
+        const alpha=.14+.62*sqrt(clamp(h*1.15));
+        const size=1.02+.68*clamp(h*1.25);
+        dot(view(u,v,h),alpha,size,surfaceHue(stage,u,v,h));
+      }
+    });
+  }
+
+  // Layer 3: Migrating 3D Gaussian particle cloud. Particles start concentrated
+  // in the central Gaussian dome and flow radially outward into both interior
+  // and unit-circle spectral modes without chaotic crossing.
+  const totalW=spread.reduce((a,m)=>a+m.w,0);
+  const pickMode=f=>{
+    let acc=f*totalW;
+    for(const m of spread){
+      if((acc-=m.w)<=0)return m;
+    }
+    return spread[spread.length-1];
+  };
+  const count=5600,batches=14;
+  const particles=Array.from({length:batches},()=>[]);
+  for(let i=0;i<count;i++){
+    const m=pickMode((i+.5)/count);
+    // Sample target point inside mode m's 2D Gaussian footprint.
+    let tu=m.x+m.s*.88*gaussian(),tv=m.z+m.s*.88*gaussian();
+    const tr=hypot(tu,tv);
+    if(tr>R){tu*=R/tr;tv*=R/tr;}
+    const th=Math.atan2(tv,tu);
+    // Pair with a laminar origin point in the central Gaussian along the same direction.
+    const sr=min(.52,abs(gaussian())*.19+.03*random());
+    const su=sr*cos(th)+.035*gaussian(),sv=sr*sin(th)+.035*gaussian();
+    const fill=.22+.78*random();
+    const y0=h0(su,sv)*fill,y1=h1(tu,tv)*fill;
+    const batch=min(batches-1,floor(clamp(m.r/1.05)*batches*.75+(i%batches)*.25));
+    particles[batch].push([su,sv,y0,tu,tv,y1,m.r]);
+  }
+  for(let b=0;b<batches;b++){
+    const f=b/(batches-1);
+    morph(.68+f*1.45,7.95+f*1.15,stage=>{
+      for(const [su,sv,y0,tu,tv,y1,mr] of particles[b]){
+        const u=stage?tu:su,v=stage?tv:sv,y=stage?y1:y0;
+        const alpha=stage?.32+.44*clamp(y*1.4):.34+.46*clamp(y*1.1);
+        const size=stage?1.25+.52*clamp(y*1.4):1.30+.48*clamp(y*1.1);
+        const hue=stage?(mr<.2?coral-.2:mix(coral-.35,violet+.12*clamp(y),smooth(clamp((mr-.25)/.72)))):coral-.18*clamp(y);
+        dot(view(u,v,y),alpha,size,hue);
+      }
+    });
+  }
+
+  // Layer 4: Mode eigenvalue anchors on the complex plane + rising peak markers.
+  morph(.9,8.4,stage=>{
+    const h=stage?h1(0,0):h0(0,0);
+    line(view(0,0,0),view(0,0,h),stage?.24:.52,coral);
+    mark(view(0,0,h),coral,stage?3.6:5.6,stage?.45:1);
+  });
+  for(const m of spread){
+    if(m.r<.1)continue;
+    const peak=h1(m.x,m.z);
+    const hue=m.r>.82?violet:mix(coral-.32,violet,.72);
+    // Eigenvalue footprint on the complex plane (both interior and unit-circle).
+    dot(view(m.x,m.z,0),.68,3.1,hue);
+    const delay=clamp(m.r/1.1)*1.6;
+    morph(1.8+delay,7.8+delay*.7,stage=>{
+      const y=stage?peak:h0(m.x,m.z);
+      const a=stage?.72:0;
+      line(view(m.x,m.z,0),view(m.x,m.z,y),a*.68,hue);
+      mark(view(m.x,m.z,y),hue,m.r>.82?4.5:3.9,a*1.15);
+    });
+  }
 }
 
 
@@ -1258,8 +1394,8 @@ const papersById=new Map([
   ['information-koopman',{
     name:'Information Koopman',preset:'attractor',draw:spectrum,
     source:imageSource('infokoopman'),credit:'Fig. 1',
-    key:[['coral','Mutual information'],['blue','With entropy']],
-    detail:'Each peak represents a spectral mode. A fixed information budget concentrates on a few modes at first. Adding von Neumann entropy spreads the same particles over more modes in this water-filling example.'
+    key:[['coral','Collapsed center'],['blue','Spread spectrum']],
+    detail:'The 3D Gaussian density starts collapsed near the origin of the complex plane. Adding von Neumann entropy spreads information outward into conjugate spectral modes both inside the disk and along the unit circle.'
   }],
   ['diffusion-posterior',{
     name:'RDP-DPS',draw:posterior,
@@ -1307,12 +1443,8 @@ function scene(id){
 }
 function figureFor(node){
   if(node===intro)return 'about';
-  if(node===papers)return 'orbits';
+  if(node===papers||node.parentElement===list)return 'orbits';
   const {paper:id,scene:preset}=node.dataset;
-  if(node.parentElement===list){
-    if(id==='algd')return 'landscape';
-    return papersById.has(id)?id:'orbits';
-  }
   if(papersById.has(id)&&(papersById.get(id).preset||'surface')===preset)return id;
   return presets.has(preset)?preset:'surface';
 }
@@ -1366,12 +1498,12 @@ function showLabels(row){
   if(highlight!==lit){
     if(highlight>=0){
       rows[highlight].classList.remove('lit');
-      rows[highlight].querySelector('.show-figure').removeAttribute('aria-current');
+      rows[highlight].querySelector('.show-figure')?.removeAttribute('aria-current');
     }
     highlight=lit;
     if(lit>=0){
       rows[row].classList.add('lit');
-      rows[row].querySelector('.show-figure').setAttribute('aria-current','true');
+      rows[row].querySelector('.show-figure')?.setAttribute('aria-current','true');
     }
   }
   const where=active==='about'?0:inList?2:1;
@@ -1507,15 +1639,13 @@ function pin(section){
   pinnedAt=page.scrollTop;
 }
 rows.forEach(row=>{
-  row.querySelector('.show-figure').hidden=false;
-  // A programmatic scroll can put a new row under a stationary cursor.
-  // Only real pointer movement should override an explicit Figure click.
-  row.addEventListener('pointermove',e=>{
-    if(visuals&&!navigating&&e.pointerType==='mouse'&&(e.movementX||e.movementY)
-      &&performance.now()-lastScroll>150)settle(row,true);
+  // Publications uses the orbits sculpture: hovering, clicking or focusing any
+  // row immediately highlights its corresponding orbit without switching scenes.
+  row.addEventListener('pointerenter',e=>{
+    if(visuals&&!navigating&&e.pointerType==='mouse')select(row);
   });
-  row.addEventListener('pointerleave',()=>{
-    if(pendingHover&&pendingSection===row)cancelSelection();
+  row.addEventListener('click',e=>{
+    if(visuals&&!e.target.closest('a'))select(row);
   });
   row.addEventListener('focusin',e=>{
     if(!visuals||!e.target.matches(':focus-visible'))return;
@@ -1675,7 +1805,8 @@ function measure(){
     if(papers.getBoundingClientRect().top<limit+min(area*.46,anchor+186)&&(!cards.length||cards.at(-1).getBoundingClientRect().top<limit))next=papers;
   }
   if(scroll<6)next=intro;
-  settle(next===papers?readingRow():next);
+  if(next===papers&&active==='orbits')select(readingRow());
+  else settle(next===papers?readingRow():next);
 }
 function layout(){
   if(visuals)render.resize();
