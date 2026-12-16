@@ -537,7 +537,7 @@ function illustration(compose){
   }
   // Compile the moving portion of a layer, leaving the rest of the geometry
   // untouched. The two poses must have the same topology, including lines.
-  function morph(start,end,pose){
+  function morph(start,end,pose,ease){
     const i=dots.length,j=lines.length,seed=state;
     pose(0);
     const source=[new Float32Array(dots.splice(i)),new Float32Array(lines.splice(j))];
@@ -545,7 +545,7 @@ function illustration(compose){
     pose(1);
     const target=[new Float32Array(dots.slice(i)),new Float32Array(lines.slice(j))];
     if(source.some((a,k)=>a.length!==target[k].length))throw Error('Mismatched figure poses');
-    motions.push({start,end,wire:lines.length!==j,draw(u){
+    motions.push({start,end,ease,wire:lines.length!==j,draw(u){
       for(let k=0;k<2;k++){
         const a=source[k],b=target[k],out=k?lines:dots,at=k?j:i;
         for(let v=0;v<a.length;v++)out[at+v]=mix(a[v],b[v],u);
@@ -593,7 +593,8 @@ function illustration(compose){
   function update(t){
     let wire=false;
     for(const m of motions){
-      const u=smooth((t-m.start)/(m.end-m.start));
+      const raw=(t-m.start)/(m.end-m.start);
+      const u=m.ease?m.ease(raw):smooth(raw);
       if(m.last===u)continue;
       m.draw(u);
       m.last=u;
@@ -888,10 +889,14 @@ function spectrum({path,arrow,mark,dot,line,morph,random,gaussian}){
     dot(view(u,0,h0(u,0)),.26,1.35,coral);
   }
 
+  // Quartic ease-in-out S-curve: gentle slow start, swift fluid outward bloom
+  // through the middle, and velvety slow deceleration into the final modes.
+  const silk=x=>(x=clamp(x),x<.5?8*x**4:1-pow(-2*x+2,4)/2);
+
   // Layer 1: Sculpted 3D Gaussian wireframe (orthogonal slices + lifted rings).
   // Morphs smoothly from central bell to multi-modal peaks and valleys.
   const slices=19,seg=52;
-  morph(.85,8.85,stage=>{
+  morph(.55,6.25,stage=>{
     const H=stage?h1:h0;
     for(let i=0;i<slices;i++){
       const c=(i/(slices-1)*2-1)*(R*.94);
@@ -928,7 +933,7 @@ function spectrum({path,arrow,mark,dot,line,morph,random,gaussian}){
         prev=p;prevH=h;
       }
     }
-  });
+  },silk);
 
   // Layer 2: Dense 3D Gaussian surface point cloud, staggered radially outward
   // so the center visibly subsides first and pushes energy into interior & rim peaks.
@@ -946,14 +951,14 @@ function spectrum({path,arrow,mark,dot,line,morph,random,gaussian}){
   }
   for(let b=0;b<bands;b++){
     const f=b/(bands-1);
-    morph(.72+f*1.35,7.45+f*1.45,stage=>{
+    morph(.48+f*.68,5.75+f*.75,stage=>{
       for(const [u,v,y0,y1] of gridPts[b]){
         const h=stage?y1:y0;
         const alpha=.14+.62*sqrt(clamp(h*1.15));
         const size=1.02+.68*clamp(h*1.25);
         dot(view(u,v,h),alpha,size,surfaceHue(stage,u,v,h));
       }
-    });
+    },silk);
   }
 
   // Layer 3: Migrating 3D Gaussian particle cloud. Particles start concentrated
@@ -986,7 +991,7 @@ function spectrum({path,arrow,mark,dot,line,morph,random,gaussian}){
   }
   for(let b=0;b<batches;b++){
     const f=b/(batches-1);
-    morph(.68+f*1.45,7.95+f*1.15,stage=>{
+    morph(.45+f*.72,5.95+f*.72,stage=>{
       for(const [su,sv,y0,tu,tv,y1,mr] of particles[b]){
         const u=stage?tu:su,v=stage?tv:sv,y=stage?y1:y0;
         const alpha=stage?.32+.44*clamp(y*1.4):.34+.46*clamp(y*1.1);
@@ -994,28 +999,28 @@ function spectrum({path,arrow,mark,dot,line,morph,random,gaussian}){
         const hue=stage?(mr<.2?coral-.2:mix(coral-.35,violet+.12*clamp(y),smooth(clamp((mr-.25)/.72)))):coral-.18*clamp(y);
         dot(view(u,v,y),alpha,size,hue);
       }
-    });
+    },silk);
   }
 
   // Layer 4: Mode eigenvalue anchors on the complex plane + rising peak markers.
-  morph(.9,8.4,stage=>{
+  morph(.55,6.15,stage=>{
     const h=stage?h1(0,0):h0(0,0);
     line(view(0,0,0),view(0,0,h),stage?.24:.52,coral);
     mark(view(0,0,h),coral,stage?3.6:5.6,stage?.45:1);
-  });
+  },silk);
   for(const m of spread){
     if(m.r<.1)continue;
     const peak=h1(m.x,m.z);
     const hue=m.r>.82?violet:mix(coral-.32,violet,.72);
     // Eigenvalue footprint on the complex plane (both interior and unit-circle).
     dot(view(m.x,m.z,0),.68,3.1,hue);
-    const delay=clamp(m.r/1.1)*1.6;
-    morph(1.8+delay,7.8+delay*.7,stage=>{
+    const delay=clamp(m.r/1.1)*.85;
+    morph(1.15+delay,5.75+delay*.85,stage=>{
       const y=stage?peak:h0(m.x,m.z);
       const a=stage?.72:0;
       line(view(m.x,m.z,0),view(m.x,m.z,y),a*.68,hue);
       mark(view(m.x,m.z,y),hue,m.r>.82?4.5:3.9,a*1.15);
-    });
+    },silk);
   }
 }
 
@@ -1678,7 +1683,8 @@ function tick(time){
   if(!visuals)return;
   const item=scene(active);
   const moving=()=>abs(offsetX-aimX)+abs(offsetY-aimY)>.0008;
-  const step=transition||change||drag||moving()?12:31;
+  const animating=!paused&&item.duration&&item.elapsed<item.duration;
+  const step=transition||change||drag||moving()||animating?12:31;
   if(dirty||time-lastPaint>=step){
     const dt=min(64,max(0,time-previous));previous=time;
     if(!paused){
