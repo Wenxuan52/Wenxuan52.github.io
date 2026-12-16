@@ -1,17 +1,20 @@
 <!doctype html>
 <html lang="en">
 <head>
+  {% assign profile = site.data.homepage.profile %}
+  {% capture portfolio_title %}{{ profile.name }}{% if profile.nativeName != empty %} · {{ profile.nativeName }}{% endif %}{% endcapture %}
+  {% capture description %}{{ profile.intro }} {{ profile.research }}{% endcapture %}
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>{{ page.title | escape }}</title>
-  <meta name="description" content="{{ page.excerpt | escape }}">
+  <title>{{ portfolio_title | escape }}</title>
+  <meta name="description" content="{{ description | escape }}">
   <link rel="canonical" href="{{ page.url | absolute_url }}">
   <meta property="og:type" content="profile">
-  <meta property="og:title" content="{{ page.title | escape }}">
-  <meta property="og:description" content="{{ page.excerpt | escape }}">
+  <meta property="og:title" content="{{ portfolio_title | escape }}">
+  <meta property="og:description" content="{{ description | escape }}">
   <meta property="og:url" content="{{ page.url | absolute_url }}">
   <link rel="stylesheet" href="{{ '/assets/css/portfolio.css' | relative_url }}">
-  <script defer src="{{ '/assets/js/portfolio.js' | relative_url }}"></script>
+  <script defer src="{{ '/assets/js/portfolio.js' | relative_url }}?v=2"></script>
 </head>
 <body>
   {{ content }}

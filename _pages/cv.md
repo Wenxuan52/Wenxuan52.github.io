@@ -31,6 +31,10 @@ Education
 
 Publications
 ======
-  <ul>{% for post in site.publications reversed %}
-    {% include archive-single-cv.html %}
-  {% endfor %}</ul>
+
+<ul>
+{% for paper in site.data.homepage.papers %}
+<li><h3 class="archive__item-title"><a href="{{ paper.detail | default: paper.url | escape }}">{{ paper.title | escape }}</a></h3>
+<p class="archive__item-excerpt">{{ paper.venue | escape }}, {{ paper.year | escape }}{% if paper.presentation != empty %} · {{ paper.presentation | escape }}{% endif %}</p></li>
+{% endfor %}
+</ul>

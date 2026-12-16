@@ -5,32 +5,47 @@ permalink: /publications/
 author_profile: true
 ---
 
-{% if site.author.googlescholar %}
-  <div class="wordwrap">You can also find my articles on <a href="{{site.author.googlescholar}}">my Google Scholar profile</a>.</div>
-{% endif %}
+{% assign home = site.data.homepage %}
+{% assign author_name = home.profile.name | escape %}
+{% capture author_mark %}<strong>{{ author_name }}</strong>{% endcapture %}
+<div class="wordwrap">You can also find my articles on <a href="{{ home.profile.scholar | escape }}">my Google Scholar profile</a>.</div>
 
-{% include base_path %}
-
-<!-- New style rendering if publication categories are defined -->
-{% if site.publication_category %}
-  {% for category in site.publication_category  %}
-    {% assign title_shown = false %}
-    {% for post in site.publications reversed %}
-      {% if post.category != category[0] %}
-        {% continue %}
-      {% endif %}
-      {% unless title_shown %}
-        <h2>{{ category[1].title }}</h2><hr />
-        {% assign title_shown = true %}
-      {% endunless %}
-      {% include archive-single.html %}
+{% for category in site.publication_category %}
+  {% assign entries = home.papers | where: 'category', category[0] %}
+  {% if entries.size > 0 %}
+    <h2>{{ category[1].title }}</h2><hr />
+    {% for paper in entries %}
+      {% assign detail = site.publications | where: 'permalink', paper.detail | first %}
+      {% assign destination = paper.detail | default: paper.url %}
+      {% assign source = paper.url %}
+      {% assign detail_url = paper.detail | absolute_url %}
+      {% if detail and source == detail_url %}{% assign source = detail.paperurl %}{% endif %}
+      <div class="list__item publication-list-item">
+        <article class="archive__item" itemscope itemtype="http://schema.org/CreativeWork">
+          <div class="publication-card">
+            {% if detail.header.teaser %}
+              <a class="publication-card__teaser" href="{{ destination | escape }}" aria-label="{{ paper.title | escape }}">
+                <img src="{{ detail.header.teaser | prepend: '/images/' | relative_url | escape }}" alt="" loading="lazy">
+              </a>
+            {% endif %}
+            <div class="publication-card__body">
+              <h2 class="archive__item-title" itemprop="headline"><a href="{{ destination | escape }}">{{ paper.title | escape }}</a></h2>
+              <p class="publication-card__authors">{{ paper.authors | escape | replace: author_name, author_mark }}</p>
+              <p class="publication-card__venue">
+                <i>{{ paper.venue | escape }}</i> {{ paper.year | escape }}
+                {% if paper.presentation != empty %}<span class="publication-badge{% if paper.presentation == 'Oral' %} publication-badge--oral{% endif %}">{{ paper.presentation | escape }}</span>{% endif %}
+              </p>
+              <p class="publication-card__links">
+                <a href="{{ source | escape }}">Paper</a>
+                {% if paper.github != empty %} · <a href="{{ paper.github | escape }}">Code</a>{% endif %}
+                {% if paper.projectUrl != empty %} · <a href="{{ paper.projectUrl | escape }}">Project page</a>{% endif %}
+                {% if paper.huggingFace != empty %} · <a href="{{ paper.huggingFace | escape }}">Hugging Face</a>{% endif %}
+              </p>
+            </div>
+          </div>
+        </article>
+      </div>
     {% endfor %}
-  {% endfor %}
-{% else %}
-  {% for post in site.publications reversed %}
-    {% include archive-single.html %}
-  {% endfor %}
-{% endif %}
-
-
+  {% endif %}
+{% endfor %}
 

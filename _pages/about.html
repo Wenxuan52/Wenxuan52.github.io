@@ -2,17 +2,21 @@
 layout: portfolio
 permalink: /
 title: "Wenxuan Yuan · 元文瑄"
-excerpt: "Wenxuan Yuan is a PhD student at Nanyang Technological University in Singapore studying reinforcement learning and generative models for decision-making."
 author_profile: false
 redirect_from:
   - /about/
   - /about.html
 ---
+{% assign home = site.data.homepage %}
+{% assign profile = home.profile %}
+{% assign full_name = profile.name | escape %}
+{% capture author_mark %}<b>{{ full_name }}</b>{% endcapture %}
+{% capture arrow %}<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg>{% endcapture %}
 <div id="portfolio">
-  <div class="viewport" id="page" role="region" aria-label="Wenxuan Yuan’s portfolio" tabindex="0">
+  <div class="viewport" id="page" role="region" aria-label="{{ full_name }}’s portfolio" tabindex="0">
     <header class="mast">
       <div class="container mast-in">
-        <a class="identity" href="#about" aria-label="Wenxuan Yuan, home"><svg width="45" height="25" viewBox="0 0 52 28" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.76"/><circle cx="26" cy="2" r="1.76"/><circle cx="34" cy="2" r="1.76"/><circle cx="50" cy="2" r="1.76"/><circle cx="2" cy="6" r="1.76"/><circle cx="26" cy="6" r="1.76"/><circle cx="34" cy="6" r="1.76"/><circle cx="50" cy="6" r="1.76"/><circle cx="2" cy="10" r="1.76"/><circle cx="14" cy="10" r="1.76"/><circle cx="26" cy="10" r="1.76"/><circle cx="38" cy="10" r="1.76"/><circle cx="46" cy="10" r="1.76"/><circle cx="2" cy="14" r="1.76"/><circle cx="14" cy="14" r="1.76"/><circle cx="26" cy="14" r="1.76"/><circle cx="42" cy="14" r="1.76"/><circle cx="2" cy="18" r="1.76"/><circle cx="10" cy="18" r="1.76"/><circle cx="18" cy="18" r="1.76"/><circle cx="26" cy="18" r="1.76"/><circle cx="42" cy="18" r="1.76"/><circle cx="2" cy="22" r="1.76"/><circle cx="10" cy="22" r="1.76"/><circle cx="18" cy="22" r="1.76"/><circle cx="26" cy="22" r="1.76"/><circle cx="42" cy="22" r="1.76"/><circle cx="6" cy="26" r="1.76"/><circle cx="22" cy="26" r="1.76"/><circle cx="42" cy="26" r="1.76"/></svg><span lang="zh-Hans">元文瑄</span></a>
+        <a class="identity" href="#about" aria-label="{{ full_name }}, home"><svg width="45" height="25" viewBox="0 0 52 28" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.76"/><circle cx="26" cy="2" r="1.76"/><circle cx="34" cy="2" r="1.76"/><circle cx="50" cy="2" r="1.76"/><circle cx="2" cy="6" r="1.76"/><circle cx="26" cy="6" r="1.76"/><circle cx="34" cy="6" r="1.76"/><circle cx="50" cy="6" r="1.76"/><circle cx="2" cy="10" r="1.76"/><circle cx="14" cy="10" r="1.76"/><circle cx="26" cy="10" r="1.76"/><circle cx="38" cy="10" r="1.76"/><circle cx="46" cy="10" r="1.76"/><circle cx="2" cy="14" r="1.76"/><circle cx="14" cy="14" r="1.76"/><circle cx="26" cy="14" r="1.76"/><circle cx="42" cy="14" r="1.76"/><circle cx="2" cy="18" r="1.76"/><circle cx="10" cy="18" r="1.76"/><circle cx="18" cy="18" r="1.76"/><circle cx="26" cy="18" r="1.76"/><circle cx="42" cy="18" r="1.76"/><circle cx="2" cy="22" r="1.76"/><circle cx="10" cy="22" r="1.76"/><circle cx="18" cy="22" r="1.76"/><circle cx="26" cy="22" r="1.76"/><circle cx="42" cy="22" r="1.76"/><circle cx="6" cy="26" r="1.76"/><circle cx="22" cy="26" r="1.76"/><circle cx="42" cy="26" r="1.76"/></svg><span lang="zh-Hans">{{ profile.nativeName | escape }}</span></a>
         <nav class="menu" aria-label="Sections">
           <a href="#about" aria-current="location">About</a>
           <a href="#projects">Projects</a>
@@ -59,163 +63,71 @@ redirect_from:
           </button>
         </div>
       </aside>
-      <section id="about" class="intro" data-scene="0" aria-label="About Wenxuan">
+      <section id="about" class="intro" data-scene="0" aria-label="About {{ full_name }}">
         <div class="bio">
-          <h1>Wenxuan Yuan<span class="period">.</span></h1>
+          <h1>{{ full_name }}<span class="period">.</span></h1>
           <div class="introduction">
-            <p>I’m a PhD student at Nanyang Technological University in Singapore, advised by <a href="https://yingzhenli.net/home/en/" target="_blank" rel="noopener noreferrer">Yingzhen&nbsp;Li</a>.</p>
-            <p>I study reinforcement learning and generative models for decision-making. My <a href="#agentic-ttpo">recent work</a> explores how robots can learn from corrections in simulation and then act on their own.</p>
+            {% assign advisor = profile.advisor | escape %}
+            {% assign highlight = profile.highlight | escape %}
+            {% capture advisor_link %}<a href="{{ profile.advisorUrl | escape }}" target="_blank" rel="noopener noreferrer">{{ advisor | replace: ' ', '&nbsp;' }}</a>{% endcapture %}
+            {% capture work_link %}<a href="#{{ profile.featuredProject | escape }}">{{ highlight }}</a>{% endcapture %}
+            <p>{% if advisor != empty and profile.advisorUrl != empty %}{{ profile.intro | escape | replace_first: advisor, advisor_link }}{% else %}{{ profile.intro | escape }}{% endif %}</p>
+            <p>{% if highlight != empty and profile.featuredProject != empty %}{{ profile.research | escape | replace_first: highlight, work_link }}{% else %}{{ profile.research | escape }}{% endif %}</p>
           </div>
           <div class="social">
-            <a class="external" href="mailto:wenxuan.yuan24@imperial.ac.uk" target="_blank" rel="noopener noreferrer"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="1.8" y="3.65" width="16.4" height="12.7" rx="2.3"/><path d="m2.6 5.3 6.13 4.9c.78.6 1.76.6 2.54 0l6.13-4.9" stroke="var(--spot)"/></svg><span>Email</span></a>
-            <a class="external" href="https://scholar.google.com/citations?user=06I0USUAAAAJ" target="_blank" rel="noopener noreferrer"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m1.25 7.4 8.75-4.3 8.75 4.3L10 11.8Z"/><path d="M4.65 9.2v5.1c3.3 2.3 7.4 2.3 10.7 0V9.2"/><path d="M18.5 7.65v5.45" stroke="var(--spot)"/><circle fill="var(--spot)" stroke="none" cx="18.5" cy="13.5" r="1.18"/></svg><span>Scholar</span></a>
-            <a class="external" href="https://github.com/Wenxuan52" target="_blank" rel="noopener noreferrer"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7.05 17.8v-2.05c-2.9 1.03-3.55-1.07-3.55-1.07-.5-1.12-1.27-1.36-1.27-1.36m4.82 2.4a3.38 3.38 0 0 1 .74-2.3c-2.8-.33-5.57-1.32-5.57-6.02 0-1.32.44-2.34 1.25-3.2-.17-.5-.57-1.71.14-3.23 0 0 1-.33 3.76 1.34a13.66 13.66 0 0 1 5.37 0C15.41.64 16.4.97 16.4.97c.71 1.52.32 2.73.15 3.23.8.86 1.24 1.88 1.24 3.2 0 4.7-2.8 5.69-5.57 6.02.45.4.74 1.03.74 2.09v2.29" transform="translate(0 .95)"/></svg><span>GitHub</span></a>
+            <a class="external" href="mailto:{{ profile.email | escape }}" target="_blank" rel="noopener noreferrer"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="1.8" y="3.65" width="16.4" height="12.7" rx="2.3"/><path d="m2.6 5.3 6.13 4.9c.78.6 1.76.6 2.54 0l6.13-4.9" stroke="var(--spot)"/></svg><span>Email</span></a>
+            <a class="external" href="{{ profile.scholar | escape }}" target="_blank" rel="noopener noreferrer"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m1.25 7.4 8.75-4.3 8.75 4.3L10 11.8Z"/><path d="M4.65 9.2v5.1c3.3 2.3 7.4 2.3 10.7 0V9.2"/><path d="M18.5 7.65v5.45" stroke="var(--spot)"/><circle fill="var(--spot)" stroke="none" cx="18.5" cy="13.5" r="1.18"/></svg><span>Scholar</span></a>
+            <a class="external" href="{{ profile.github | escape }}" target="_blank" rel="noopener noreferrer"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7.05 17.8v-2.05c-2.9 1.03-3.55-1.07-3.55-1.07-.5-1.12-1.27-1.36-1.27-1.36m4.82 2.4a3.38 3.38 0 0 1 .74-2.3c-2.8-.33-5.57-1.32-5.57-6.02 0-1.32.44-2.34 1.25-3.2-.17-.5-.57-1.71.14-3.23 0 0 1-.33 3.76 1.34a13.66 13.66 0 0 1 5.37 0C15.41.64 16.4.97 16.4.97c.71 1.52.32 2.73.15 3.23.8.86 1.24 1.88 1.24 3.2 0 4.7-2.8 5.69-5.57 6.02.45.4.74 1.03.74 2.09v2.29" transform="translate(0 .95)"/></svg><span>GitHub</span></a>
           </div>
         </div>
       </section>
       <section id="projects" class="collection" aria-labelledby="projects-heading">
         <h2 id="projects-heading">Selected projects</h2>
-        <article id="agentic-ttpo" class="work" data-scene="1" aria-labelledby="agentic-ttpo-name">
+        {% for project in home.projects %}
+        {% assign paper = home.papers | where: "id", project.paperId | first %}
+        {% assign resources = paper | default: project %}
+        <article id="{{ project.id | escape }}" class="work" data-scene="{{ project.scene | escape }}" aria-labelledby="{{ project.id | escape }}-name">
           <details>
             <summary>
-              <span class="meta">Preprint · 2026</span>
+              <span class="meta">{% if paper %}{{ paper.venue | escape }}{% if paper.category == 'preprint' %} ·{% endif %} {{ paper.year | escape }}{% if paper.presentation != empty %} · {{ paper.presentation | escape }}{% endif %}{% else %}{{ project.meta | escape }}{% endif %}</span>
               <span class="expand" aria-hidden="true"></span>
-              <span id="agentic-ttpo-name" class="work-name">Agentic TTPO</span>
-              <span class="one-line">An agent searches for corrections in simulation so a robot can learn from failed attempts and act on its own.</span>
-              <span class="sr">Paper details and authors</span>
+              <span id="{{ project.id | escape }}-name" class="work-name">{{ project.name | escape }}</span>
+              <span class="one-line">{{ project.summary | escape }}</span>
+              <span class="sr">{% if paper %}Paper details and authors{% else %}Project details{% endif %}</span>
             </summary>
             <div class="detail">
-              <h3>Agentic Hill Climbing: Test-Time Policy Optimization for Robot Learning</h3>
-              <p class="authors"><b>Wenxuan Yuan</b>*, Haoyu Wang*, Yiming Yang, Xiaohang Tang, Zhuo Sun*†, Xiaoyuan Cheng*†</p>
-              <small>* Equal contribution &nbsp; † Supervising authors</small>
+              {% if paper %}
+              <h3>{{ paper.title | escape }}</h3>
+              <p class="authors">{{ paper.authors | escape | replace: full_name, author_mark }}</p>
+              {% if paper.note != empty %}<small>{{ paper.note | escape }}</small>{% endif %}
+              {% else %}
+              <p class="authors">{{ project.details | escape | newline_to_br }}</p>
+              {% endif %}
             </div>
           </details>
-          <nav class="resources" aria-label="Agentic TTPO resources">
-            <a class="external" aria-label="Agentic TTPO Project" href="https://agentic-ttpo.github.io/" target="_blank" rel="noopener noreferrer">Project<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-            <a class="external" aria-label="Agentic TTPO GitHub" href="https://github.com/Wenxuan52/Agentic-TTPO" target="_blank" rel="noopener noreferrer">GitHub<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-            <a class="external" aria-label="Agentic TTPO Hugging Face" href="https://huggingface.co/datasets/BruceYuan/Agentic-TTPO" target="_blank" rel="noopener noreferrer">Hugging Face<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-            <a class="external" aria-label="Agentic TTPO Paper" href="https://arxiv.org/abs/2612.05579" target="_blank" rel="noopener noreferrer">Paper<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
+          <nav class="resources" aria-label="{{ project.name | escape }} resources">
+            {% if resources.projectUrl != empty %}<a class="external" aria-label="{{ project.name | escape }} Project" href="{{ resources.projectUrl | escape }}" target="_blank" rel="noopener noreferrer">Project{{ arrow }}</a>{% endif %}
+            {% if resources.github != empty %}<a class="external" aria-label="{{ project.name | escape }} GitHub" href="{{ resources.github | escape }}" target="_blank" rel="noopener noreferrer">GitHub{{ arrow }}</a>{% endif %}
+            {% if resources.huggingFace != empty %}<a class="external" aria-label="{{ project.name | escape }} Hugging Face" href="{{ resources.huggingFace | escape }}" target="_blank" rel="noopener noreferrer">Hugging Face{{ arrow }}</a>{% endif %}
+            {% if resources.url != empty %}<a class="external" aria-label="{{ project.name | escape }} Paper" href="{{ resources.url | escape }}" target="_blank" rel="noopener noreferrer">Paper{{ arrow }}</a>{% endif %}
           </nav>
         </article>
-        <article id="mbdpo" class="work" data-scene="2" aria-labelledby="mbdpo-name">
-          <details>
-            <summary>
-              <span class="meta">Preprint · 2026</span>
-              <span class="expand" aria-hidden="true"></span>
-              <span id="mbdpo-name" class="work-name">MBDPO</span>
-              <span class="one-line">A diffusion policy learns to search for better actions using simulated returns.</span>
-              <span class="sr">Paper details and authors</span>
-            </summary>
-            <div class="detail">
-              <h3>Scaling World-Model Reinforcement Learning Through Diffusion Policy Optimization</h3>
-              <p class="authors">Xiaoyuan Cheng*, <b>Wenxuan Yuan</b>*, Zhancun Mu, Yuanzhao Zhang, Yiming Yang, Hai Wang, Zhuo Sun†, Che Liu†</p>
-              <small>* Equal contribution &nbsp; † Corresponding authors</small>
-            </div>
-          </details>
-          <nav class="resources" aria-label="MBDPO resources">
-            <a class="external" aria-label="MBDPO Project" href="https://wenxuan52.github.io/mbdpo-page/" target="_blank" rel="noopener noreferrer">Project<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-            <a class="external" aria-label="MBDPO GitHub" href="https://github.com/Edmond1Cheng/MBDPO" target="_blank" rel="noopener noreferrer">GitHub<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-            <a class="external" aria-label="MBDPO Hugging Face" href="https://huggingface.co/BruceYuan/MBDPO" target="_blank" rel="noopener noreferrer">Hugging Face<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-            <a class="external" aria-label="MBDPO Paper" href="https://arxiv.org/abs/2605.26282" target="_blank" rel="noopener noreferrer">Paper<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-          </nav>
-        </article>
-        <article id="fisher-decorator" class="work" data-scene="3" aria-labelledby="fisher-decorator-name">
-          <details>
-            <summary>
-              <span class="meta">NeurIPS 2026 · Poster</span>
-              <span class="expand" aria-hidden="true"></span>
-              <span id="fisher-decorator-name" class="work-name">Fisher Decorator</span>
-              <span class="one-line">Fisher information guides small changes to actions sampled from a flow policy.</span>
-              <span class="sr">Paper details and authors</span>
-            </summary>
-            <div class="detail">
-              <h3>Fisher Decorator: Refining Flow Policy via a Local Transport Map</h3>
-              <p class="authors">Xiaoyuan Cheng*, Haoyu Wang*, <b>Wenxuan Yuan</b>, Ziyan Wang, Zonghao Chen, Li Zeng, Zhuo Sun</p>
-              <small>* Equal contribution</small>
-            </div>
-          </details>
-          <nav class="resources" aria-label="Fisher Decorator resources">
-            <a class="external" aria-label="Fisher Decorator Project" href="https://arc0127.github.io/Fisher-Decorator/" target="_blank" rel="noopener noreferrer">Project<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-            <a class="external" aria-label="Fisher Decorator GitHub" href="https://github.com/ARC0127/Fisher-Decorator" target="_blank" rel="noopener noreferrer">GitHub<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-            <a class="external" aria-label="Fisher Decorator Paper" href="https://arxiv.org/abs/2604.17919" target="_blank" rel="noopener noreferrer">Paper<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-          </nav>
-        </article>
-        <article id="algd" class="work" data-scene="4" aria-labelledby="algd-name">
-          <details>
-            <summary>
-              <span class="meta">ICML 2026 · Poster</span>
-              <span class="expand" aria-hidden="true"></span>
-              <span id="algd-name" class="work-name">ALGD</span>
-              <span class="one-line">Augmented Lagrangian guidance helps diffusion policies balance reward and safety constraints.</span>
-              <span class="sr">Paper details and authors</span>
-            </summary>
-            <div class="detail">
-              <h3>How Does the Lagrangian Guide Safe Reinforcement Learning through Diffusion Models?</h3>
-              <p class="authors">Xiaoyuan Cheng*, <b>Wenxuan Yuan</b>*, Boyang Li, Yuanchao Xu, Yiming Yang, Hao Liang, Bei Peng, Robert Loftin, Zhuo Sun, Yukun Hu</p>
-              <small>* Equal contribution</small>
-            </div>
-          </details>
-          <nav class="resources" aria-label="ALGD resources">
-            <a class="external" aria-label="ALGD GitHub" href="https://github.com/Wenxuan52/ALGD" target="_blank" rel="noopener noreferrer">GitHub<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-            <a class="external" aria-label="ALGD Paper" href="https://arxiv.org/abs/2602.02924" target="_blank" rel="noopener noreferrer">Paper<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-          </nav>
-        </article>
-        <article id="information-koopman" class="work" data-scene="5" aria-labelledby="information-koopman-name">
-          <details>
-            <summary>
-              <span class="meta">ICLR 2026 · Oral</span>
-              <span class="expand" aria-hidden="true"></span>
-              <span id="information-koopman-name" class="work-name">Information Koopman</span>
-              <span class="one-line">How much information should a representation keep to predict a dynamical system?</span>
-              <span class="sr">Paper details and authors</span>
-            </summary>
-            <div class="detail">
-              <h3>Information Shapes Koopman Representation</h3>
-              <p class="authors">Xiaoyuan Cheng*, <b>Wenxuan Yuan</b>*, Yiming Yang, Yuanzhao Zhang, Sibo Cheng, Yi He, Zhuo Sun</p>
-              <small>* Equal contribution</small>
-            </div>
-          </details>
-          <nav class="resources" aria-label="Information Koopman resources">
-            <a class="external" aria-label="Information Koopman GitHub" href="https://github.com/Wenxuan52/InformationKoopman" target="_blank" rel="noopener noreferrer">GitHub<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-            <a class="external" aria-label="Information Koopman Paper" href="https://openreview.net/forum?id=Szh0ELyQxL" target="_blank" rel="noopener noreferrer">Paper<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-          </nav>
-        </article>
+        {% endfor %}
       </section>
-      <section id="papers" class="collection papers" data-scene="6" aria-labelledby="pub-heading">
+      <section id="papers" class="collection papers" data-scene="orbits" aria-labelledby="pub-heading">
         <h2 id="pub-heading">Publications</h2>
         <ol class="pub-list">
-        <li><div class="meta">Preprint 2026</div>
-          <a class="external paper-name" href="https://arxiv.org/abs/2612.05579" target="_blank" rel="noopener noreferrer">Agentic Hill Climbing: Test-Time Policy Optimization for Robot Learning<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-          <p class="authors"><b>Wenxuan Yuan</b>*, Haoyu Wang*, Yiming Yang, Xiaohang Tang, Zhuo Sun*†, Xiaoyuan Cheng*†</p></li>
-        <li><div class="meta">NeurIPS 2026 · Poster</div>
-          <a class="external paper-name" href="https://arxiv.org/abs/2604.17919" target="_blank" rel="noopener noreferrer">Fisher Decorator: Refining Flow Policy via a Local Transport Map<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-          <p class="authors">Xiaoyuan Cheng*, Haoyu Wang*, <b>Wenxuan Yuan</b>, Ziyan Wang, Zonghao Chen, Li Zeng, Zhuo Sun</p></li>
-        <li><div class="meta">NeurIPS 2026 · Poster</div>
-          <a class="external paper-name" href="https://wenxuan52.github.io/publication/2026-02-10-diffusion-posterior" target="_blank" rel="noopener noreferrer">On Stability and Robustness of Diffusion Posterior Sampling for Bayesian Inverse Problems<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-          <p class="authors">Yiming Yang, Xiaoyuan Cheng, Yi He, Kaiyu Li, <b>Wenxuan Yuan</b>, Zhuo Sun</p></li>
-        <li><div class="meta">Preprint 2026</div>
-          <a class="external paper-name" href="https://arxiv.org/abs/2605.26282" target="_blank" rel="noopener noreferrer">Scaling World-Model Reinforcement Learning Through Diffusion Policy Optimization<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-          <p class="authors">Xiaoyuan Cheng*, <b>Wenxuan Yuan</b>*, Zhancun Mu, Yuanzhao Zhang, Yiming Yang, Hai Wang, Zhuo Sun†, Che Liu†</p></li>
-        <li><div class="meta">ICML 2026 · Poster</div>
-          <a class="external paper-name" href="https://arxiv.org/abs/2602.02924" target="_blank" rel="noopener noreferrer">How Does the Lagrangian Guide Safe Reinforcement Learning through Diffusion Models?<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-          <p class="authors">Xiaoyuan Cheng*, <b>Wenxuan Yuan</b>*, Boyang Li, Yuanchao Xu, Yiming Yang, Hao Liang, Bei Peng, Robert Loftin, Zhuo Sun, Yukun Hu</p></li>
-        <li><div class="meta">ICLR 2026 · Oral</div>
-          <a class="external paper-name" href="https://openreview.net/forum?id=Szh0ELyQxL" target="_blank" rel="noopener noreferrer">Information Shapes Koopman Representation<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-          <p class="authors">Xiaoyuan Cheng*, <b>Wenxuan Yuan</b>*, Yiming Yang, Yuanzhao Zhang, Sibo Cheng, Yi He, Zhuo Sun</p></li>
-        <li><div class="meta">Physical Review E 2024</div>
-          <a class="external paper-name" href="https://doi.org/10.1103/PhysRevE.110.065307" target="_blank" rel="noopener noreferrer">Physics-guided multistage neural network: A physically guided network for step initial values and dispersive shock wave phenomena<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-          <p class="authors"><b>Wenxuan Yuan</b>, Rui Guo</p></li>
-        <li><div class="meta">IJCAI 2023 · Oral</div>
-          <a class="external paper-name" href="https://ceur-ws.org/Vol-3522/paper_5.pdf" target="_blank" rel="noopener noreferrer">MSTCN-VAE: An unsupervised learning method for micro gesture recognition based on skeleton modality<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-          <p class="authors"><b>Wenxuan Yuan</b>, Shanchuan He, Jianwen Dou</p></li>
-        <li><div class="meta">Optik 2023</div>
-          <a class="external paper-name" href="https://www.sciencedirect.com/science/article/pii/S0030402623002358" target="_blank" rel="noopener noreferrer">Physics-informed Neural Network method for the Modified Nonlinear Schrödinger equation<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
-          <p class="authors"><b>Wenxuan Yuan</b>, Rui Guo, Yining Gao</p></li>
+          {% for paper in home.papers %}
+          <li><div class="meta">{{ paper.venue | escape }} {{ paper.year | escape }}{% if paper.presentation != empty %} · {{ paper.presentation | escape }}{% endif %}</div>
+            <a class="external paper-name" href="{{ paper.url | escape }}" target="_blank" rel="noopener noreferrer">{{ paper.title | escape }}{{ arrow }}</a>
+            <p class="authors">{{ paper.authors | escape | replace: full_name, author_mark }}</p>
+          </li>
+          {% endfor %}
         </ol>
       </section>
     </main>
     <footer class="container foot">
-      <span>Wenxuan Yuan</span>
+      <span>{{ full_name }}</span>
       <a href="#about">Back to top <span aria-hidden="true">↑</span></a>
     </footer>
   </div>

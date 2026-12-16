@@ -3,6 +3,9 @@ layout: default
 ---
 
 {% include base_path %}
+{% if page.collection == 'publications' %}
+  {% assign entry = site.data.homepage.papers | where: "detail", page.permalink | first %}
+{% endif %}
 
 {% if page.header.overlay_color or page.header.overlay_image or page.header.image %}
   {% include page__hero.html %}
@@ -18,7 +21,8 @@ layout: default
   {% include sidebar.html %}
 
   <article class="page" itemscope itemtype="http://schema.org/CreativeWork">
-    {% if page.title %}<meta itemprop="headline" content="{{ page.title | markdownify | strip_html | strip_newlines | escape_once }}">{% endif %}
+    {% if entry %}<meta itemprop="headline" content="{{ entry.title | escape }}">
+    {% elsif page.title %}<meta itemprop="headline" content="{{ page.title | markdownify | strip_html | strip_newlines | escape_once }}">{% endif %}
     {% if page.excerpt %}<meta itemprop="description" content="{{ page.excerpt | markdownify | strip_html | strip_newlines | escape_once }}">{% endif %}
     {% if page.date %}<meta itemprop="datePublished" content="{{ page.date | date: "%B %d, %Y" }}">{% endif %}
     {% if page.modified %}<meta itemprop="dateModified" content="{{ page.modified | date: "%B %d, %Y" }}">{% endif %}
@@ -26,6 +30,13 @@ layout: default
     <div class="page__inner-wrap">
       {% unless page.header.overlay_color or page.header.overlay_image %}
         <header>
+          {% if entry %}
+            {% assign author_name = site.data.homepage.profile.name | escape %}
+            {% capture author_mark %}<strong>{{ author_name }}</strong>{% endcapture %}
+            <h1 class="page__title" itemprop="headline">{{ entry.title | escape }}</h1>
+            <p class="page__meta" style="font-size: 1.1em;">{{ entry.authors | escape | replace: author_name, author_mark }}</p>
+            <p><i>{{ entry.venue | escape }}</i>, {{ entry.year | escape }}{% if entry.presentation != empty %} <span class="publication-badge{% if entry.presentation == 'Oral' %} publication-badge--oral{% endif %}">{{ entry.presentation | escape }}</span>{% endif %}</p>
+          {% else %}
           {% if page.title %}<h1 class="page__title" itemprop="headline">{{ page.title | markdownify | remove: "<p>" | remove: "</p>" }}</h1>{% endif %}
 
           {% if page.authors %}
@@ -54,6 +65,7 @@ layout: default
         {% elsif page.date %}
           <p class="page__date"><strong><i class="fa fa-fw fa-calendar" aria-hidden="true"></i> {{ site.data.ui-text[site.locale].date_label | default: "Published:" }}</strong> <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | default: "1900-01-01" | date: "%B %d, %Y" }}</time></p>
         {% endif %}    
+          {% endif %}
         </header>
       {% endunless %}
 

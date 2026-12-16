@@ -654,7 +654,7 @@ document.addEventListener('keydown',e=>{
 });
 const shapes=[
   probabilityFlow,()=>build(arm),()=>build(knot),()=>build(surface),
-  landscape,()=>build(attractor),()=>orbits(rows.length)
+  landscape,()=>build(attractor),()=>orbits(max(1,rows.length))
 ];
 const descriptions=[
   'A Gaussian cloud flows into a curved distribution. The mesh shows a time slice with three local metric ellipses',
@@ -703,7 +703,16 @@ function queue(){
 function sceneParameter(index){
   return index===4?augmentation:paper;
 }
-function select(index,immediate=false){
+// The selected card and its sculpture are independent. Reordering cards or
+// assigning the same sculpture twice must not change the article in focus.
+const sceneIds={arm:1,knot:2,surface:3,landscape:4,attractor:5};
+let selectedSection=intro;
+function select(section,immediate=false){
+  if(section===projects)section=cards[0]||papers;
+  if(section===selectedSection&&!immediate)return;
+  selectedSection=section;
+  const index=section===intro?0:section===papers?6:sceneIds[section.dataset.scene]||3;
+  cards.forEach(node=>node.classList.toggle('current',node===section));
   if(index===active&&!immediate)return;
   const target=scene(index);
   if(immediate||paused||!visuals){
@@ -718,7 +727,7 @@ function select(index,immediate=false){
   active=index;
   flowZoom.hidden=index!==0;
   relief.hidden=index!==4;
-  orbitLabel.hidden=index!==6;
+  orbitLabel.hidden=index!==6||!rows.length;
   updatePaper();
   if(visuals)render.resize();
   aimX=aimY=0;
@@ -727,7 +736,6 @@ function select(index,immediate=false){
     if(i===where)node.setAttribute('aria-current','location');
     else node.removeAttribute('aria-current');
   });
-  cards.forEach((node,i)=>node.classList.toggle('current',i+1===active));
   canvas.setAttribute('aria-label',descriptions[active]+'. Drag horizontally or use arrow keys to rotate.');
   queue();
 }
@@ -753,7 +761,7 @@ function dissolve(t){
   display=scratch;
 }
 function updatePaper(){
-  const next=active===6&&visuals?paper:-1;
+  const next=active===6&&visuals&&rows.length?paper:-1;
   if(highlight===next)return;
   if(highlight>=0)rows[highlight].classList.remove('lit');
   highlight=next;
@@ -765,7 +773,7 @@ function updatePaper(){
   queue();
 }
 function trackPaper(){
-  if(active!==6||!visuals)return;
+  if(active!==6||!visuals||!rows.length)return;
   const top=page.getBoundingClientRect().top+exposedTop();
   const height=page.clientHeight-exposedTop();
   const tail=page.scrollHeight-page.clientHeight-page.scrollTop;
@@ -907,16 +915,16 @@ function measure(){
   // just because the bottom section is already visible.
   const anchor=min(76,max(20,area*.09));
   const cutoff=limit+min(anchor+146,area*.38);
-  let next=0;
+  let next=intro;
   if(projects.getBoundingClientRect().top<limit+min(area*.56,425)&&scroll>min(90,introHeight*.26)){
-    next=1;
+    next=cards[0]||papers;
     for(let i=1;i<cards.length;i++){
       const top=cards[i].getBoundingClientRect().top;
-      if(top<cutoff+6&&cards[i-1].getBoundingClientRect().top<limit)next=i+1;
+      if(top<cutoff+6&&cards[i-1].getBoundingClientRect().top<limit)next=cards[i];
     }
-    if(papers.getBoundingClientRect().top<limit+min(area*.46,anchor+186)&&cards.at(-1).getBoundingClientRect().top<limit)next=6;
+    if(papers.getBoundingClientRect().top<limit+min(area*.46,anchor+186)&&(!cards.length||cards.at(-1).getBoundingClientRect().top<limit))next=papers;
   }
-  if(scroll<6)next=0;
+  if(scroll<6)next=intro;
   select(next);trackPaper();
 }
 function layout(){
@@ -933,12 +941,11 @@ function cancelMove(){
 function focusSection(el,instant=false){
   if(focused)showFlow(false);
   cancelMove();
-  const target=el.id==='about'?0:el===projects?1:Number(el.dataset.scene);
   const space=page.clientHeight-exposedTop();
   const margin=cards.includes(el)?12:min(76,max(20,space*.09));
   const start=page.scrollTop;
   const end=el===intro?0:clamp(el.getBoundingClientRect().top-page.getBoundingClientRect().top+start-exposedTop()-margin,0,page.scrollHeight-page.clientHeight);
-  select(target,instant);
+  select(el,instant);
   if(paused||instant||abs(end-start)<2){page.scrollTop=end;measure();return}
   navigating=true;
   const t0=performance.now();
@@ -985,7 +992,7 @@ function setVisuals(show,initial=false){
   if(!initial){
     try{localStorage.setItem('wy:visuals',app.dataset.visuals)}catch(_){}
     if(anchor)page.scrollTop+=anchor.getBoundingClientRect().top-(top+exposedTop()+gap);
-    select(active,true);
+    select(selectedSection,true);
     measure();
   }
   layout();
@@ -995,7 +1002,7 @@ setVisuals(visuals,true);
 toggleMode(false);motion(paused);render.resize();
 const hashTarget=document.getElementById(location.hash.slice(1));
 if(hashTarget===projects||hashTarget?.dataset.scene)focusSection(hashTarget,true);
-else{select(0,true);measure()}
+else{select(intro,true);measure()}
 paint();
 // Keep initial work to the first sculpture. Prepare the rest one at a time.
 let preload=1;

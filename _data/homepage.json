@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "profile": {
+    "name": "Wenxuan Yuan",
+    "nativeName": "元文瑄",
+    "intro": "I’m a PhD student at Nanyang Technological University in Singapore, advised by Yingzhen Li.",
+    "research": "I study reinforcement learning and generative models for decision-making. My recent work explores how robots can learn from corrections in simulation and then act on their own.",
+    "advisor": "Yingzhen Li",
+    "advisorUrl": "https://yingzhenli.net/home/en/",
+    "highlight": "recent work",
+    "featuredProject": "agentic-ttpo",
+    "email": "wenxuan.yuan24@imperial.ac.uk",
+    "scholar": "https://scholar.google.com/citations?user=06I0USUAAAAJ",
+    "github": "https://github.com/Wenxuan52"
+  },
+  "papers": [
+    {
+      "id": "agentic-ttpo",
+      "title": "Agentic Hill Climbing: Test-Time Policy Optimization for Robot Learning",
+      "authors": "Wenxuan Yuan*, Haoyu Wang*, Yiming Yang, Xiaohang Tang, Zhuo Sun*†, Xiaoyuan Cheng*†",
+      "category": "preprint",
+      "venue": "Preprint",
+      "year": "2026",
+      "presentation": "",
+      "note": "* Equal contribution  † Supervising authors",
+      "url": "https://arxiv.org/abs/2612.05579",
+      "projectUrl": "https://agentic-ttpo.github.io/",
+      "github": "https://github.com/Wenxuan52/Agentic-TTPO",
+      "huggingFace": "https://huggingface.co/datasets/BruceYuan/Agentic-TTPO",
+      "detail": ""
+    },
+    {
+      "id": "fisher-decorator",
+      "title": "Fisher Decorator: Refining Flow Policy via a Local Transport Map",
+      "authors": "Xiaoyuan Cheng*, Haoyu Wang*, Wenxuan Yuan, Ziyan Wang, Zonghao Chen, Li Zeng, Zhuo Sun",
+      "category": "conference",
+      "venue": "NeurIPS",
+      "year": "2026",
+      "presentation": "Poster",
+      "note": "* Equal contribution",
+      "url": "https://arxiv.org/abs/2604.17919",
+      "projectUrl": "https://arc0127.github.io/Fisher-Decorator/",
+      "github": "https://github.com/ARC0127/Fisher-Decorator",
+      "huggingFace": "",
+      "detail": "/publication/2026-09-25-fisher-decorator"
+    },
+    {
+      "id": "diffusion-posterior",
+      "title": "On Stability and Robustness of Diffusion Posterior Sampling for Bayesian Inverse Problems",
+      "authors": "Yiming Yang, Xiaoyuan Cheng, Yi He, Kaiyu Li, Wenxuan Yuan, Zhuo Sun",
+      "category": "conference",
+      "venue": "NeurIPS",
+      "year": "2026",
+      "presentation": "Poster",
+      "note": "",
+      "url": "https://wenxuan52.github.io/publication/2026-02-10-diffusion-posterior",
+      "projectUrl": "",
+      "github": "",
+      "huggingFace": "",
+      "detail": "/publication/2026-02-10-diffusion-posterior"
+    },
+    {
+      "id": "mbdpo",
+      "title": "Scaling World-Model Reinforcement Learning Through Diffusion Policy Optimization",
+      "authors": "Xiaoyuan Cheng*, Wenxuan Yuan*, Zhancun Mu, Yuanzhao Zhang, Yiming Yang, Hai Wang, Zhuo Sun†, Che Liu†",
+      "category": "preprint",
+      "venue": "Preprint",
+      "year": "2026",
+      "presentation": "",
+      "note": "* Equal contribution  † Corresponding authors",
+      "url": "https://arxiv.org/abs/2605.26282",
+      "projectUrl": "https://wenxuan52.github.io/mbdpo-page/",
+      "github": "https://github.com/Edmond1Cheng/MBDPO",
+      "huggingFace": "https://huggingface.co/BruceYuan/MBDPO",
+      "detail": "/publication/2026-05-25-mbdpo"
+    },
+    {
+      "id": "algd",
+      "title": "How Does the Lagrangian Guide Safe Reinforcement Learning through Diffusion Models?",
+      "authors": "Xiaoyuan Cheng*, Wenxuan Yuan*, Boyang Li, Yuanchao Xu, Yiming Yang, Hao Liang, Bei Peng, Robert Loftin, Zhuo Sun, Yukun Hu",
+      "category": "conference",
+      "venue": "ICML",
+      "year": "2026",
+      "presentation": "Poster",
+      "note": "* Equal contribution",
+      "url": "https://arxiv.org/abs/2602.02924",
+      "projectUrl": "",
+      "github": "https://github.com/Wenxuan52/ALGD",
+      "huggingFace": "",
+      "detail": "/publication/2026-02-10-ALGD"
+    },
+    {
+      "id": "information-koopman",
+      "title": "Information Shapes Koopman Representation",
+      "authors": "Xiaoyuan Cheng*, Wenxuan Yuan*, Yiming Yang, Yuanzhao Zhang, Sibo Cheng, Yi He, Zhuo Sun",
+      "category": "conference",
+      "venue": "ICLR",
+      "year": "2026",
+      "presentation": "Oral",
+      "note": "* Equal contribution",
+      "url": "https://openreview.net/forum?id=Szh0ELyQxL",
+      "projectUrl": "",
+      "github": "https://github.com/Wenxuan52/InformationKoopman",
+      "huggingFace": "",
+      "detail": "/publication/2026-01-26-info-koopman"
+    },
+    {
+      "id": "pgmsnn",
+      "title": "Physics-guided multistage neural network: A physically guided network for step initial values and dispersive shock wave phenomena",
+      "authors": "Wenxuan Yuan, Rui Guo",
+      "category": "journal",
+      "venue": "Physical Review E",
+      "year": "2024",
+      "presentation": "",
+      "note": "",
+      "url": "https://doi.org/10.1103/PhysRevE.110.065307",
+      "projectUrl": "",
+      "github": "",
+      "huggingFace": "",
+      "detail": "/publication/2024-11-01-physics-guided-multistage"
+    },
+    {
+      "id": "mstcn-vae",
+      "title": "MSTCN-VAE: An unsupervised learning method for micro gesture recognition based on skeleton modality",
+      "authors": "Wenxuan Yuan, Shanchuan He, Jianwen Dou",
+      "category": "conference",
+      "venue": "IJCAI",
+      "year": "2023",
+      "presentation": "Oral",
+      "note": "",
+      "url": "https://ceur-ws.org/Vol-3522/paper_5.pdf",
+      "projectUrl": "",
+      "github": "",
+      "huggingFace": "",
+      "detail": "/publication/2023-08-01-mstcn-vae"
+    },
+    {
+      "id": "pinn",
+      "title": "Physics-informed Neural Network method for the Modified Nonlinear Schrödinger equation",
+      "authors": "Wenxuan Yuan, Rui Guo, Yining Gao",
+      "category": "journal",
+      "venue": "Optik",
+      "year": "2023",
+      "presentation": "",
+      "note": "",
+      "url": "https://www.sciencedirect.com/science/article/pii/S0030402623002358",
+      "projectUrl": "",
+      "github": "",
+      "huggingFace": "",
+      "detail": "/publication/2023-05-01-pinn-schrodinger"
+    }
+  ],
+  "projects": [
+    {
+      "id": "agentic-ttpo",
+      "name": "Agentic TTPO",
+      "summary": "An agent searches for corrections in simulation so a robot can learn from failed attempts and act on its own.",
+      "scene": "arm",
+      "paperId": "agentic-ttpo"
+    },
+    {
+      "id": "mbdpo",
+      "name": "MBDPO",
+      "summary": "A diffusion policy learns to search for better actions using simulated returns.",
+      "scene": "knot",
+      "paperId": "mbdpo"
+    },
+    {
+      "id": "fisher-decorator",
+      "name": "Fisher Decorator",
+      "summary": "Fisher information guides small changes to actions sampled from a flow policy.",
+      "scene": "surface",
+      "paperId": "fisher-decorator"
+    },
+    {
+      "id": "algd",
+      "name": "ALGD",
+      "summary": "Augmented Lagrangian guidance helps diffusion policies balance reward and safety constraints.",
+      "scene": "landscape",
+      "paperId": "algd"
+    },
+    {
+      "id": "information-koopman",
+      "name": "Information Koopman",
+      "summary": "How much information should a representation keep to predict a dynamical system?",
+      "scene": "attractor",
+      "paperId": "information-koopman"
+    }
+  ]
+}
