@@ -64,10 +64,27 @@ html,body{margin:0;padding:0}
   grid-template-rows:auto auto auto;align-items:start
 }
 #portfolio .intro{
-  min-height:clamp(550px,calc(var(--height)*.765),900px);min-width:0;
-  grid-column:2;grid-row:1;display:flex;align-items:center;padding:55px 0 72px
+  min-height:calc(var(--height) - var(--bar));min-width:0;position:relative;
+  grid-column:2;grid-row:1;display:flex;align-items:center;padding:24px 0 68px
 }
-#portfolio .bio{width:100%;max-width:570px}
+#portfolio .bio{
+  width:100%;max-width:570px;
+  transform:translateY(calc(var(--hero-out,0) * -26px));
+  opacity:calc(1 - var(--hero-out,0) * .72);
+  will-change:transform,opacity
+}
+#portfolio .scroll-cue{
+  position:absolute;left:0;bottom:clamp(18px,3.2vh,34px);
+  display:inline-flex;align-items:center;gap:6px;padding:6px 0;
+  font-size:13px;letter-spacing:-.012em;color:var(--muted);
+  opacity:var(--cue-alpha,1);
+  transform:translateY(calc((1 - var(--cue-alpha,1)) * 8px));
+  transition:color .18s
+}
+#portfolio .scroll-cue:hover{color:var(--spot)}
+#portfolio .scroll-cue svg{transition:transform .22s}
+#portfolio .scroll-cue:hover svg{transform:translateY(2px)}
+#portfolio[data-visuals="off"] .scroll-cue{display:none}
 #portfolio .intro h1{
   font:500 clamp(49px,5.28vw,80px)/1.06 var(--sans);letter-spacing:-.055em;
   margin-left:-.042em;white-space:nowrap
@@ -126,7 +143,12 @@ html,body{margin:0;padding:0}
 }
 #portfolio .collection{grid-column:2;min-width:0;scroll-margin-top:calc(var(--top) + 20px)}
 #portfolio :is(.intro,.collection) :is(a,summary),#portfolio .foot a{scroll-margin-top:calc(var(--top) + 20px)}
-#portfolio #projects{grid-row:2}
+#portfolio #projects{grid-row:2;padding-top:clamp(28px,4.5vh,52px)}
+#portfolio #projects>*{
+  transform:translateY(calc((1 - var(--projects-in,1)) * 28px));
+  opacity:calc(.18 + var(--projects-in,1) * .82);
+  will-change:transform,opacity
+}
 #portfolio h2{font:500 clamp(32px,3.04vw,46px)/1.15 var(--sans);letter-spacing:-.047em;margin-bottom:27px}
 #portfolio .work{
   display:block;position:relative;min-width:0;isolation:isolate;background:var(--surface);
@@ -170,7 +192,7 @@ html,body{margin:0;padding:0}
 @media(max-width:1000px){
   #portfolio{--bar:80px;--gutter:4.7vw;--col:42%}
   #portfolio .site-grid{column-gap:6%}
-  #portfolio .intro{min-height:clamp(460px,calc(var(--height)*.74),660px);padding:48px 0 60px}
+  #portfolio .intro{min-height:calc(var(--height) - var(--bar));padding:20px 0 58px}
   #portfolio .intro h1{font-size:6.03vw}
   #portfolio .introduction{font-size:clamp(15px,1.68vw,16.5px);line-height:1.56;margin-top:21px}
   #portfolio .social{margin-top:21px;gap:8px}
@@ -219,7 +241,11 @@ html,body{margin:0;padding:0}
   #portfolio #visuals[aria-pressed=false] circle{fill:var(--muted)}
   #portfolio .tools .icon{width:32px}
   #portfolio .site-grid{display:block}
-  #portfolio .intro{min-height:0;padding:clamp(23px,6vw,44px) 0 clamp(59px,11vw,78px)}
+  #portfolio .intro{
+    min-height:calc(var(--height) - var(--top));display:flex;flex-direction:column;
+    justify-content:center;align-items:flex-start;padding:clamp(18px,5vw,32px) 0 clamp(54px,10vw,74px)
+  }
+  #portfolio .scroll-cue{bottom:16px;font-size:12.5px}
   #portfolio .intro h1{font-size:clamp(34px,11.05vw,65px);line-height:1.05}
   #portfolio .introduction{margin-top:18px;font-size:clamp(15px,3.87vw,16.5px)}
   #portfolio .social{margin-top:20px;gap:8px}
@@ -272,7 +298,10 @@ html,body{margin:0;padding:0}
   #portfolio #relief button{padding:0 7px;font-size:11.5px}
   #portfolio #motion{right:2%}
 }
-@media(prefers-reduced-motion:reduce){#portfolio *{transition:none!important}}
+@media(prefers-reduced-motion:reduce){
+  #portfolio *{transition:none!important}
+  #portfolio .bio,#portfolio #projects>* ,#portfolio .scroll-cue{transform:none!important;opacity:1!important}
+}
 @media(max-width:411px),(min-width:650px) and (max-width:720px){
   #portfolio .resources:has(a:nth-child(4)){display:grid;grid-template-columns:auto auto;justify-content:start;column-gap:27px}
   #portfolio .resources:has(a:nth-child(4)) a{padding-block:7px}

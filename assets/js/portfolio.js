@@ -1782,6 +1782,15 @@ function measure(){
   const box=page.getBoundingClientRect(),h=page.clientHeight,head=bar.offsetHeight;
   const area=h-exposedTop(),limit=box.top+exposedTop();
   const introHeight=intro.offsetHeight,scroll=page.scrollTop;
+  // Drive silky scroll-linked fade/lift between the full-screen About hero and Projects.
+  const heroSpan=max(160,introHeight*.72);
+  const heroOut=reduce.matches||!visuals?0:smooth(scroll/heroSpan);
+  const cueAlpha=reduce.matches?1:1-smooth(scroll/max(70,introHeight*.22));
+  const projTop=projects.getBoundingClientRect().top-limit;
+  const projectsIn=reduce.matches||!visuals?1:smooth((area*1.02-projTop)/max(180,area*.64));
+  app.style.setProperty('--hero-out',heroOut.toFixed(4));
+  app.style.setProperty('--cue-alpha',cueAlpha.toFixed(4));
+  app.style.setProperty('--projects-in',projectsIn.toFixed(4));
   if(visuals&&!mobile.matches){
     const space=h-head;
     // The sticky column rises when the footer comes into view. Preserve
@@ -1802,7 +1811,7 @@ function measure(){
   const anchor=min(76,max(20,area*.09));
   const cutoff=limit+min(anchor+146,area*.38);
   let next=intro;
-  if(projects.getBoundingClientRect().top<limit+min(area*.56,425)&&scroll>min(90,introHeight*.26)){
+  if(projects.getBoundingClientRect().top<limit+min(area*.62,480)&&scroll>min(120,introHeight*.22)){
     next=cards[0]||papers;
     for(let i=1;i<cards.length;i++){
       const top=cards[i].getBoundingClientRect().top;
