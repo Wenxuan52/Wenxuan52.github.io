@@ -21,7 +21,13 @@ redirect_from:
           <a href="#about" aria-current="location">About</a>
           <a href="#projects">Projects</a>
           <a href="#papers">Publications</a>
-          <a class="external" href="https://wenxuan52.github.io/files/En_CV.pdf" type="application/pdf" aria-label="CV (PDF)" target="_blank" rel="noopener noreferrer">CV<svg class="arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8"/></svg></a>
+          <div class="cv-menu">
+            <a class="external cv-trigger" href="https://wenxuan52.github.io/files/En_CV.pdf" type="application/pdf" aria-label="CV (PDF)" aria-haspopup="menu" aria-expanded="false" target="_blank" rel="noopener noreferrer">CV{{ arrow }}</a>
+            <div class="cv-pop" role="menu" aria-label="CV language">
+              <a role="menuitem" class="external" href="https://wenxuan52.github.io/files/En_CV.pdf" type="application/pdf" aria-label="English CV (PDF)" target="_blank" rel="noopener noreferrer">EN{{ arrow }}</a>
+              <a role="menuitem" class="external" href="https://wenxuan52.github.io/files/Zh_CV.pdf" type="application/pdf" aria-label="Chinese CV (PDF)" target="_blank" rel="noopener noreferrer"><span lang="zh-Hans">中文</span>{{ arrow }}</a>
+            </div>
+          </div>
         </nav>
         <div class="tools">
           <button id="visuals" type="button" aria-label="Show visuals" aria-pressed="true" aria-controls="artwork" title="Hide visuals">

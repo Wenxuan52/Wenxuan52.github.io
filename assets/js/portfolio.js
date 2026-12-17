@@ -1355,6 +1355,33 @@ const mobile=matchMedia('(max-width:649px)'),reduce=matchMedia('(prefers-reduced
 const list=$('.pub-list'),rows=all('.pub-list li'),orbitLabel=$('#orbit'),relief=$('#relief');
 const variants=all('#relief button'),visualsButton=$('#visuals');
 const flowZoom=$('#flow-zoom');
+const cvMenu=$('.cv-menu'),cvTrigger=$('.cv-trigger');
+if(cvMenu&&cvTrigger){
+  let lastPointer='mouse';
+  const setCvOpen=open=>{
+    cvMenu.dataset.open=open?'true':'false';
+    cvTrigger.setAttribute('aria-expanded',String(open));
+  };
+  cvTrigger.addEventListener('pointerdown',e=>{lastPointer=e.pointerType||'mouse'});
+  cvTrigger.addEventListener('click',e=>{
+    if(lastPointer!=='mouse'||mobile.matches){
+      e.preventDefault();
+      setCvOpen(cvMenu.dataset.open!=='true');
+    }
+  });
+  cvMenu.addEventListener('click',e=>{
+    if(e.target.closest('.cv-pop a'))setCvOpen(false);
+  });
+  document.addEventListener('pointerdown',e=>{
+    if(cvMenu.dataset.open==='true'&&!cvMenu.contains(e.target))setCvOpen(false);
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&cvMenu.dataset.open==='true'){
+      setCvOpen(false);
+      cvTrigger.focus({preventScroll:true});
+    }
+  });
+}
 let focused=false,readingPosition=0;
 function showFigure(enlarge){
   if(enlarge===focused)return;
